@@ -59,7 +59,7 @@ axiom-shield/
   .github/workflows/ci.yml         python 3.10, 3.11, 3.12, 3.13 + node 22
 ```
 
-Stdlib only for the Python package (pytest is a dev dependency). No network calls anywhere in the engine.
+Stdlib only for the Python package and its tests (pytest is only the CI runner). No network calls anywhere in the engine.
 
 ## 3. Fingerprint (decided)
 
@@ -160,7 +160,7 @@ Each finding has `severity`: `warn` for all codes except `LONG_DESCRIPTION` (`in
 
 `axiom_shield/mcp/client.py` lists tools from a stdio server (`initialize`, `notifications/initialized`, `tools/list`, with a 10 s timeout, process always killed on exit).
 
-Required tests (pytest):
+Required tests (stdlib `unittest.TestCase` classes in `tests/test_*.py`, so they run with `python3 -m unittest discover -s tests` where pytest isn't installed; CI runs them with pytest):
 1. **Rug-pull, 100%**: for each of the 4 non-clean modes, run 50 iterations; each iteration uses a fresh temp pin dir: list tools in `clean`, approve them through the engine's approval function (the one the CLI calls after the owner's yes; tests call it directly), switch the mode, list again, run `decide()` for every listed tool. Assert: the changed/new tool is blocked in 50/50 iterations, with the correct code, and a pending entry with a non-empty diff exists. Unchanged tools in the same iteration: `PINNED_OK`.
 2. **No prompt when unchanged**: approve in clean mode, then 100 `decide()` calls on unchanged tools all return allow `PINNED_OK` and `pending.json` stays absent/empty.
 3. **Hermes hook end to end** with a fake registry adapter: `pre_tool_call(tool_name="mcp_rugpull_add", args={...})` returns `None` (no directive) when pinned and unchanged, and `{"action": "block", "message": ...}` after the fake registry's description changes. Also: unpinned server blocks; core tool (`terminal`) returns `None`; corrupt pins.json blocks every MCP tool; a terminal call mentioning the pin dir is blocked; a terminal call running `axiom-shield approve` is blocked.
