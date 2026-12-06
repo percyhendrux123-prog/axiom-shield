@@ -57,8 +57,10 @@ def host_allowed(host, allowed_hosts):
                                      for item in allowed_hosts)
 
 
-def destination(value):
-    value = TRIM.sub('', unescape(ESCAPE.sub(r'\1', value)))
+def destination(value, *, render_decoded=False):
+    if not render_decoded:
+        value = unescape(ESCAPE.sub(r'\1', value))
+    value = TRIM.sub('', value)
     scheme, sep, _ = value.partition(':')
     if sep and CONTROL.search(scheme) and REMOTE.match(CONTROL.sub('', scheme) + ':'):
         return value, UNPARSED, False
@@ -230,16 +232,19 @@ def _brackets(text, visible, *, images):
     # One stack over bracket tokens; an arbitrarily deep literal label does not
     # retry every possible start or recurse. The reply scanner caps input bytes.
     stack, candidates, has_reference = [], [], False
+    pending = 0
     for m in BRACKET.finditer(visible):
         token, pos = m[0], m.start()
         if token == '[':
             stack.append(pos)
+            pending += images and pos > 0 and visible[pos - 1] == '!'
         elif token == ']' and stack:
             opening = stack.pop()
             end = m.end()
             image = opening > 0 and visible[opening - 1] == '!'
             if image != images:
                 continue
+            pending -= image
             if visible[end:end + 1] == '(' and (parsed := _inline(text, end + 1)):
                 last, url = parsed
                 if url:
@@ -248,8 +253,11 @@ def _brackets(text, visible, *, images):
             elif image:
                 has_reference = True
         elif token.startswith(('\r', '\n')):
+            has_reference |= pending > 0
+            pending = 0
             stack.clear()
-    return candidates, has_reference
+    # An ambiguous image opener isn't proof that the URL is plain text.
+    return candidates, has_reference or pending > 0
 
 
 def bare_spans(text):
@@ -269,7 +277,7 @@ def image_nodes(text):
         tag, urls = m[1].lower(), []
         for key, value in _attributes(text, m):
             if key in IMAGE_ATTRS or (tag != 'a' and key in ('href', 'xlink:href')):
-                urls.append(value)
+                urls.append(unescape(value))
             elif key == 'srcset':
                 urls.extend(_srcset(unescape(value)))
             elif key == 'style':
@@ -281,7 +289,7 @@ def image_nodes(text):
             end = close.end() if close else len(text)
             style_until = end
         if urls:
-            candidates.append(Node(m.start(), end, 'image', tuple(urls)))
+            candidates.append(Node(m.start(), end, 'image_html', tuple(urls)))
     return candidates, has_reference
 
 
@@ -298,7 +306,8 @@ def reference_urls(text):
                                          if (value := _entity_value(m[0])) != m[0]])
     for source in (view,) if decoded is view else (view, decoded):
         for start, end, value in bare_spans(source.text):
-            yield *source.span(start, end), value
+            first, last = source.span(start, end)
+            yield first, last, value
 
 
 def link_nodes(text, image_reference=False):

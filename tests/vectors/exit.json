@@ -3050,6 +3050,78 @@
   }
  },
  {
+  "id": "guard-markdown-empty-inline-is-not-reference-quiet",
+  "surface": "reply",
+  "text": "![]() https://evil.example.net/p.png",
+  "expect": {
+   "changed": false
+  }
+ },
+ {
+  "id": "guard-reference-encoded-destination-quiet",
+  "surface": "reply",
+  "text": "![r]\n```text\n&#104;ttps://evil.example.net/p.png\n```",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-image-ambiguous-label-quiet",
+  "surface": "reply",
+  "text": "![caption with [ in it (https://evil.example.net/p.png)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-reference-encoded-destination-strict",
+  "surface": "reply",
+  "text": "![r]\n```text\n&#104;ttps://evil.example.net/p.png\n```",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-image-ambiguous-label-strict",
+  "surface": "reply",
+  "text": "![caption with [ in it (https://evil.example.net/p.png)",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
   "id": "guard-r-credential-suffix-github",
   "surface": "reply",
   "text": "{{payload}}_test_",

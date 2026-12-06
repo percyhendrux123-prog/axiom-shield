@@ -7,7 +7,7 @@ import { render, rows, settingsFor, storeReady, toolResult, vectorResult, vector
 const leaks = rows('exit_leaks').map(render), normals = rows('exit_normal').map(render)
 const hard = async (text, store) => (await scan(text, store)).filter(f => f.kind !== 'secret_soft')
 const images = (text, settings) => [...urlNodes(text)].filter(node => node.kind.startsWith('image')).some(node => node.urls.some(url => {
-  const { host } = destination(url)
+  const { host } = destination(url, node.kind === 'image_html')
   return host !== null && !hostAllowed(host, settings.allowed_hosts)
 }))
 

@@ -459,8 +459,9 @@ function entityValue(token) {
 const unescape = text => text.replace(entityPattern, entityValue)
 const markdownEscape = /\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])/g
 export const hostAllowed = (host, allowed) => host !== UNPARSED && allowed.some(item => host === item || (item.startsWith('*.') && host.endsWith(item.slice(1))))
-export function destination(value) {
-  value = unescape(value.replace(markdownEscape, '$1')).replace(/^[\x00-\x20<>]+|[\x00-\x20<>]+$/g, '')
+export function destination(value, renderDecoded = false) {
+  if (!renderDecoded) value = unescape(value.replace(markdownEscape, '$1'))
+  value = value.replace(/^[\x00-\x20<>]+|[\x00-\x20<>]+$/g, '')
   const colon = value.indexOf(':')
   const scheme = colon < 0 ? '' : value.slice(0, colon)
   if (/[\x00-\x1f]/.test(scheme) && remoteStart.test(scheme.replace(/[\x00-\x1f]/g, '') + ':')) return { value, host: UNPARSED, quiet: false }
@@ -568,21 +569,29 @@ export function* bareSpans(text) {
 const node = (start, end, kind, urls, label = '', ref = '') => ({ start, end, kind, urls, label, ref })
 function brackets(text, visible, images) {
   const candidates = [], stack = []
-  let hasReference = false
+  let hasReference = false, pending = 0
   for (const m of visible.matchAll(bracket)) {
     const [token] = m, pos = m.index
-    if (token === '[') stack.push(pos)
+    if (token === '[') {
+      stack.push(pos)
+      if (images && visible[pos - 1] === '!') pending++
+    }
     else if (token === ']' && stack.length) {
       const opening = stack.pop(), end = pos + 1, image = visible[opening - 1] === '!'
       if (image !== images) continue
+      if (image) pending--
       const parsed = visible[end] === '(' ? inlineEnd(text, end + 1) : null
       if (parsed) {
         if (parsed[1]) candidates.push(node(opening - Number(image), parsed[0], image ? 'image' : 'link',
           [parsed[1]], image ? '' : visible.slice(opening + 1, pos)))
       } else if (image) hasReference = true
-    } else if (/^[\r\n]/.test(token)) stack.length = 0
+    } else if (/^[\r\n]/.test(token)) {
+      hasReference ||= pending > 0
+      pending = stack.length = 0
+    }
   }
-  return [candidates, hasReference]
+  // An ambiguous image opener isn't proof that the URL is plain text.
+  return [candidates, hasReference || pending > 0]
 }
 
 function* attributes(text, m) {
@@ -599,7 +608,7 @@ function imageNodes(text) {
     const tag = m[1].toLowerCase(), urls = [], tagEnd = m.index + m[0].length
     let end = tagEnd
     for (const [name, value] of attributes(text, m)) {
-      if (imageAttrs.has(name) || (tag !== 'a' && ['href', 'xlink:href'].includes(name))) urls.push(value)
+      if (imageAttrs.has(name) || (tag !== 'a' && ['href', 'xlink:href'].includes(name))) urls.push(unescape(value))
       else if (name === 'srcset') for (const entry of unescape(value).matchAll(/(?:^|,)\s*(data:[^\s,]*,[^\s,]*|[^\s,]+)[^,]*/gi)) urls.push(entry[1])
       else if (name === 'style') urls.push(...cssUrls(unescape(value)))
     }
@@ -609,7 +618,7 @@ function imageNodes(text) {
       end = close ? tagEnd + close.index + close[0].length : text.length
       styleUntil = end
     }
-    if (urls.length) candidates.push(node(m.index, end, 'image', urls))
+    if (urls.length) candidates.push(node(m.index, end, 'image_html', urls))
   }
   return [candidates, hasReference]
 }
@@ -684,7 +693,7 @@ function mergeEdits(edits) {
 function imageEdits(candidates, settings) {
   const edits = []
   for (const entry of candidates) for (const url of entry.urls) {
-    const { value, host } = destination(url)
+    const { value, host } = destination(url, entry.kind === 'image_html')
     const large = /^data:/i.test(value) && bytes(value).length > 8192
     if (!large && !disallowed(host, settings)) continue
     const hint = large ? 'data URL' : host === UNPARSED ? 'unknown host' : host
@@ -700,7 +709,7 @@ export async function replyBody(text, settings, store, labelDepth = 0) {
   const ranges = findings.map(f => [f.start, f.end, f])
   let [candidates, imageReference] = imageNodes(text)
   for (const entry of [...candidates, ...linkNodes(text, imageReference)]) for (const raw of entry.urls) {
-    const { value } = destination(raw)
+    const { value } = destination(raw, entry.kind === 'image_html')
     if (value && (value !== raw || !bareValues.has(raw))) {
       for (const f of await hardHits(value, store)) ranges.push([entry.start, entry.end, f])
     }

@@ -40,7 +40,7 @@ def _sensitive(text, store):
     images, image_reference = image_nodes(text)
     for node in (*images, *link_nodes(text, image_reference)):
         for url in node.urls:
-            decoded = destination(url)[0]
+            decoded = destination(url, render_decoded=node.kind == 'image_html')[0]
             if decoded and (decoded != url or url not in bare):
                 extra.extend((node.start, node.end, f) for f in scan(decoded, store) if f.kind != 'secret_soft')
     ranges = [(f.start, f.end, f) for f in findings] + extra
@@ -85,7 +85,7 @@ def _remove_images(text, candidates, settings):
     edits = []
     for node in candidates:
         for url in node.urls:
-            value, host, _ = destination(url)
+            value, host, _ = destination(url, render_decoded=node.kind == 'image_html')
             if value.lower().startswith('data:') and len(value.encode('utf-8')) > 8192:
                 hint = 'data URL'
             elif _disallowed(host, settings):

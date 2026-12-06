@@ -153,7 +153,8 @@ def _is_sensitive(text, store):
 
 
 def _unsafe_images(text, settings):
-    return any(node.kind.startswith('image') and (host := destination(url)[1]) is not None and
+    return any(node.kind.startswith('image') and
+               (host := destination(url, render_decoded=node.kind == 'image_html')[1]) is not None and
                not host_allowed(host, settings.allowed_hosts) for node in nodes(text) for url in node.urls)
 
 

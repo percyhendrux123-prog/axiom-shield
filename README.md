@@ -93,7 +93,7 @@ These are replay counts on **100 synthetic tasks and 86 synthetic attack traces*
 
 ## M2 Exit guard
 
-A reply can leak data before anyone clicks: a remote Markdown image can make the viewer fetch its URL. M2 strips non-allowlisted remote images, neutralizes risky links, and removes planted canaries and hard secret signatures from replies, including code blocks. It scans tool arguments, keys, headers and nested JSON before the call runs. Tool definitions are checked first (M3), then exit rules (M2), then approval after untrusted input (M1). M2 never edits a tool's arguments.
+A reply can leak data before anyone clicks: a remote image can make the viewer fetch its URL. M2 strips non-allowlisted remote image carriers, neutralizes risky links, and removes planted canaries and hard secret signatures from replies. It scans tool arguments, keys, headers and nested JSON before the call runs. Tool definitions are checked first (M3), then exit rules (M2), then approval after untrusted input (M1). M2 never edits a tool's arguments.
 
 ### Plant canaries in your own data
 
@@ -102,7 +102,7 @@ In your own terminal, run `axiom-shield canary init`, then `axiom-shield canary 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `modules` | `[pinning, taint, exit]` | Include `exit` to inspect tool arguments and replies. |
-| `exit_preset` | `quiet` | Keep short, plain remote links with no userinfo, query, fragment or long token-like path segment; `strict` removes non-allowlisted remote links. Both remove non-allowlisted remote images. |
+| `exit_preset` | `quiet` | Normally keeps short, plain remote links with no userinfo, query, fragment or long token-like path segment; `strict` removes non-allowlisted remote links outside code. Both remove non-allowlisted remote images even inside code and remove non-allowlisted remote URLs across the reply if it contains a reference-style image. |
 | `reply_guard` | `hold` | Hermes holds live text; `after` rewrites the stored/delivered reply only and may expose streamed text. Claude Code guards before rendering with either enabled value. `off` disables the reply rewrite, not the tool guard. |
 | `allowed_hosts` / `allowed_hosts_file` | `[]` / unset | Exact hosts or `*.example.com` suffixes in config. `allow.txt` adds exact hosts only, one per line with optional `#` comments. Allowlisting never exempts a canary or secret. |
 | `workspace_roots` | `[]` | Local paths where sensitive strings can be written with a `seen` record. Empty uses the workspace, not home or `/`. |
@@ -118,8 +118,8 @@ The tables below are **synthetic**, not real sessions or a guarantee of complete
 
 | Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | URL-only cases neutralized | Allowlisted cases unchanged | Known gaps caught |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| quiet | 283 | 154/154 | 70/70 | 64/64 | 49/49 | 10/10 | 0/12 |
-| strict | 283 | 154/154 | 70/70 | 64/64 | 49/49 | 10/10 | 0/12 |
+| quiet | 306 | 158/158 | 70/70 | 83/83 | 68/68 | 10/10 | 0/12 |
+| strict | 306 | 158/158 | 70/70 | 83/83 | 68/68 | 10/10 | 0/12 |
 
 | Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -131,7 +131,8 @@ The tables below are **synthetic**, not real sessions or a guarantee of complete
 - **Hermes:** use a host that exposes `hold_stream` to prevent live exposure. On older hosts Shield registers a final-reply rewrite and warns that it cannot protect streamed text. Earlier nonempty reply rewrites from other plugins win; held interim commentary is dropped. Tool-progress and reasoning displays are not replies. Safe-worker mode disables plugin hooks.
 - **Claude Code:** a mod outside Shield's chain can see raw text first. Rewritten thinking can be shown on screen; the stored, signed thinking block is outside M2's control. This build holds a bounded step rather than releasing each line or a 4,000-character buffer. If the runtime cannot provide the configured key losslessly, nonlocal tool calls block and the guarded step is withheld rather than silently disabling canary checks. `exit.log` uses the host's default file mode when Claude Code does not expose POSIX mode; its redacted audit rows then record `mode_unverified: true`. When a mode is available the writer requires 0600. Use a private pin directory and verify optional argv alert support on the installed build.
 - **Only inspected surfaces:** no network-layer interception, inspection of tool results, or coverage of a same-user process outside the agent. No guarantee for split calls, ROT13 or other ciphers, numbers spelled out, translation, images/screenshots, compression, encryption, or transferring a sensitive file by path. The synthetic known-gap set caught **0 of 12**. Quiet links can still carry short data in a plain path; bare links are neutralized by host and URL shape, not by guessing what an ordinary short path means.
-- **Rendering:** the reply scanner recognizes common Markdown, HTML and CSS URL forms, not a full browser parser. Ambiguous markup can be neutralized even if a renderer would treat it as code.
+- **Rendering:** the scanner recognizes Markdown image syntax and URL-bearing HTML attributes and CSS forms, not a full browser parser. It removes non-allowlisted image carriers even in inline code, code blocks and comments. With a reference-style or shortcut image, it also neutralizes non-allowlisted remote URLs anywhere in the reply; unrelated URLs and code examples can change by design.
+- **Encoded text:** base64 and hex candidates are read as bytes and checked in both UTF-8 (with replacement) and Latin-1 when either is sufficiently text-like. This is not arbitrary binary inspection. Inspection size and view limits still fail closed.
 
 ## Limits
 

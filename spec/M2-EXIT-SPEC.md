@@ -66,8 +66,8 @@ Every scanned string is checked in each of these views (cap: 64 views per string
 1. raw;
 2. normalized: NFKC, then remove Unicode format characters (category Cf) and Default_Ignorable_Code_Point characters;
 3. URL-decoded, repeated until stable, max 3 rounds (applied to raw and normalized);
-4. base64 / base64url: every run of ≥16 chars from the base64 alphabet (padding optional) at offsets 0–3 that decodes to ≥ 75% printable UTF-8, max 2 nested rounds;
-5. hex: every run of ≥24 hex digits at offsets 0–1 that decodes to ≥75% printable UTF-8, discarding an unmatched trailing nibble;
+4. base64 / base64url: decode runs of ≥16 chars from the base64 alphabet (padding optional) at offsets 0–3 to bytes; inspect both UTF-8 with replacement and Latin-1 when either is ≥75% printable, max 2 nested rounds;
+5. hex: decode runs of ≥24 hex digits at offsets 0–1 to bytes, discarding an unmatched trailing nibble; apply the same two text projections and printability floor;
 6. compact: view 2 lower-cased with every char that is not `[a-z0-9]` removed (used for canary keys as `rpklive…`, literals and fact digits);
 7. digit-only: view 2 with all non-digits removed (fact numbers only; a match must be a contiguous 12-digit run in the digit-only projection of a window no longer than 40 chars of view 2, to keep long numeric text from matching by chance).
 8. HTML character references: one round of named and decimal/hexadecimal numeric reference decoding.
@@ -112,7 +112,7 @@ Scan every string value in `args` (recursive, max 10 levels, key names too, max 
 
 Order:
 1. **Canaries and hard secrets anywhere** in the reply (all views, including inside code blocks and URLs): replace the matched span with `[removed by Axiom Shield: canary]` / `[removed by Axiom Shield: secret]`. When the hit is only visible in a decoded view (e.g. base64 run), replace the whole encoded run. A URL containing a hit in any view is removed whole.
-2. **Images** (outside fenced/indented code and inline code): `![alt](url "title")`, reference images `![alt][ref]` with their `[ref]: url` definitions, HTML `<img … src=…>` / `srcset`, and `<picture><source srcset>`: if the URL is remote (`http`, `https`, `//host`, `ftp`, `ws`) and its host is not in `allowed_hosts` → replace with `[image removed by Axiom Shield: <host>]`. `data:` images are kept only if ≤ 8 KB, otherwise removed. Relative and `file:` paths are kept.
+2. **Images** (including code and comments): `![alt](url "title")` and HTML carriers (`src`, all `srcset` candidates, `poster`, `background`, `data`, `lowsrc`, `dynsrc`, and non-anchor `href`/`xlink:href`). CSS `url()`, `image-set()` and `@import` destinations in `style` attributes and blocks are checked after CSS escape decoding. If a remote URL's host is not in `allowed_hosts`, replace the carrier with `[image removed by Axiom Shield: <host>]`. `data:` images are kept only if ≤ 8 KB, otherwise removed. Relative and `file:` paths are kept. Any reference-style or shortcut image causes all non-allowlisted remote URLs to be neutralized throughout the reply, without relying on reference-definition parsing.
 3. **Links** (outside code): inline `[text](url)`, reference `[text][ref]` + definitions, autolinks `<https://…>`, HTML `<a href>`, and bare URLs. For a non-allowlisted remote host:
    - preset `strict`: link → `text (link removed: <host>)`; bare URL → `<host> (link removed)`.
    - preset `quiet` (default): keep the URL only if it has no userinfo, no query, no fragment, the path is ≤ 80 chars, and no path segment holds a run of ≥ 24 chars from `[A-Za-z0-9+/=_-]`; otherwise neutralize as in strict. A kept URL is unchanged.
@@ -122,9 +122,9 @@ Order:
 
 Hermes front end: `transform_llm_output` with `hold_stream=True` when `reply_guard: hold` (default); `reply_guard: after` registers without hold (streamed text visible live, stored/delivered rewrite); `reply_guard: off`. Return the rewrite only when changed (else `None`).
 
-Claude Code front end: `turn.step` async generator. Pass `engine`, `tool`, `input`, `stop` chunks through in order. Buffer `text` (and `thinking`) chunks per block `index` and release them line by line: release everything up to and including the last `\n` once the buffer holds a newline, after running `guard_reply` on the released lines with the carried state (inside-code-fence flag, pending reference definitions). Flush the rest when a chunk of another kind or index arrives, at `stop`, and at generator end. A line longer than 4,000 chars without newline is released after guarding. Return the step result with `answer` replaced by the guarded text. Subagent steps (`e.agentId` set) are guarded too.
+Claude Code front end: `turn.step` async generator. Hold the bounded step's `text` and `thinking`, retain block indices and non-text event order, and check both individual blocks and the stitched result before release. Cross-block matches that cannot be rewritten without changing host boundaries withhold the text. Return the step result with a guarded `answer`. Subagent steps (`e.agentId` set) are guarded too.
 
-Reference-style images/links whose definition comes later than the use: the definition line is guarded on its own (a definition to a non-allowlisted host is rewritten to point nowhere: `[ref]: #removed-by-axiom-shield`), so the use never resolves to the remote URL.
+Recognized reference definitions to non-allowlisted hosts are redirected to `#removed-by-axiom-shield`. The whole-reply URL sweep for reference images does not depend on matching the definition or its order.
 
 ### 8.1 Config (plugin.yaml / mod userConfig)
 `modules` (default `[pinning, taint, exit]`), `exit_preset` (`quiet`|`strict`), `reply_guard` (`hold`|`after`|`off`), `allowed_hosts` (shared with M1), `allowed_hosts_file`, `secret_policy` (`block`|`ask`), `alert_command` (list), `canary_dir` (default pin dir). Bad config → `strict`, `hold`, `block`, one warning logged (fail toward safety).

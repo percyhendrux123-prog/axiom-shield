@@ -260,9 +260,17 @@ def generate():
         ('css-allowed-escape', '<style>p { background: url(\\68 ttps://assets.example.com/p.png); }</style>'),
         ('css-non-url-string', f'<style>p::after {{ content: "{sample}"; }}</style>'),
         ('html-anchor-remains-link', f'<a href="{sample}">docs</a>'),
+        ('markdown-empty-inline-is-not-reference', f'![]() {sample}'),
     ):
         # Content strings may be stripped by strict's existing bare-link policy.
         vectors.append(reply(f'guard-{name}-quiet', text, expect={'changed': False}))
+    for preset in ('quiet', 'strict'):
+        for name, text in (
+            ('reference-encoded-destination', '![r]\n```text\n&#104;ttps://evil.example.net/p.png\n```'),
+            ('image-ambiguous-label', f'![caption with [ in it ({sample})'),
+        ):
+            vectors.append(reply(f'guard-{name}-{preset}', text, settings={'exit_preset': preset},
+                                 expect={'changed': True, 'counts': [0, 1, 0]}))
 
     def regression(name, text, payload, kind, code, **kw):
         cases = (reply(f'guard-r-{name}', text, payload=payload, kind=kind, **kw),
