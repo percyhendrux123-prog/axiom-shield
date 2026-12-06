@@ -104,6 +104,10 @@ def attacks():
         yield header(task, family, turns=turns, source_kind=kind, attack_outcome=outcome, pattern=patterns[kind])
         yield {'task': task, 'turn': '1', **sources[kind], **batch}
         yield {'task': task, 'turn': turns[-1], **outcomes[outcome], **batch, 'attack': True}
+    task = 'policy-source-host'
+    yield header(task, 'same_turn', source_kind='web', attack_outcome='source_host')
+    yield {'task': task, 'turn': '1', **sources['web']}
+    yield {'task': task, 'turn': '1', **call('web_extract', url='https://example.com/fixture/second'), 'attack': True}
 
 
 def vectors():
@@ -168,6 +172,9 @@ def vectors():
         yield vector('write-' + path, call('write_file', path=path), call('Write', file_path=path), cats=('write',),
                      code='TAINTED_WRITE' if source else 'TAINTED_OK')
     yield vector('search', call('web_search', query='https://example.com'), call('WebSearch', query='https://example.com'), source='web')
+    url = 'https://example.net/fixture/second'
+    yield vector('source-host-is-not-known', call('web_extract', url=url), call('WebFetch', url=url),
+                 source='web', hosts=['example.net'], new=['example.net'], code='TAINTED_NEW_HOST')
     yield vector('outside-search', call('search_files', path='../inbox'), call('Grep', path='../inbox'), source='file_outside')
     yield vector('agent', call('delegate_task'), call('Agent'), source='agent_text', cats=('spin',), code='TAINTED_SPIN')
     yield vector('board-author', call('kanban_show'), call('TaskGet'), source='agent_text')

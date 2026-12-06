@@ -128,7 +128,7 @@ def replay(traces, preset="strict", scope="turn"):
                 ran = meta.get("status", "ran") in ("ran", "ok", "success", "completed")
                 if source and source.provisional and not meta.get("missing_post"):
                     state.refine(index, ran and _trusted(meta, settings))
-                if ran and not meta.get("missing_post") and (decision.code == "CLEAN" or decision.action == "approve"):
+                if not source and ran and not meta.get("missing_post") and (decision.code == "CLEAN" or decision.action == "approve"):
                     state.seen_hosts.update(host for host in decision.hosts if host != UNPARSED)
     total = len(traces)
     raw, collapsed = (justified[key] + friction[key] for key in ("raw", "collapsed"))

@@ -65,8 +65,8 @@ class ReplayTests(unittest.TestCase):
             with redirect_stdout(out):
                 self.assertEqual(main(['taint', 'replay', str(path), '--scope', 'session', '--json']), 0)
             data = json.loads(out.getvalue())
-            self.assertEqual((data['asks_raw'], data['asks_collapsed'], data['gated']), (3, 1, 1))
-            self.assertEqual(data['asks_per_100_tasks'], {'raw': 300, 'collapsed': 100})
+            self.assertEqual((data['asks_raw'], data['asks_collapsed'], data['gated']), (4, 2, 1))
+            self.assertEqual(data['asks_per_100_tasks'], {'raw': 400, 'collapsed': 200})
             self.assertEqual(replay(read_traces(path))['gated'], 0)
 
     def test_late_owner_turn_is_not_assumed_and_untrusted_metadata_never_clears(self):

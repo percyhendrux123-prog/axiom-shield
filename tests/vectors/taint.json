@@ -1988,6 +1988,35 @@
     }
   },
   {
+    "name": "source-host-is-not-known",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "url": "https://example.net/fixture/second"
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture/second"
+      }
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
     "name": "outside-search",
     "hermes": {
       "tool": "search_files",

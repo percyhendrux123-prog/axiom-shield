@@ -172,8 +172,8 @@ class TaintHookTests(unittest.TestCase):
     def test_outcomes_hash_only_and_host_learning(self):
         hooks = self.host()
         source_args = {'urls': ['https://example.com/path?note=SOURCE_FIXTURE_MARKER']}
-        self.pre(hooks, 'web_extract', source_args, call_id='source')
-        hooks['post_tool_call']('web_extract', source_args, result='RESULT_FIXTURE_MARKER', status='ran',
+        self.pre(hooks, 'read_fixture', source_args, call_id='source')
+        hooks['post_tool_call']('read_fixture', source_args, result='RESULT_FIXTURE_MARKER', status='ran',
                                 session_id='fixture', tool_call_id='source')
         self.assertIsNone(self.pre(hooks, 'web_extract', {'urls': ['https://example.com/another']}))
         args = {'url': 'https://example.net/path?note=ARGS_FIXTURE_MARKER'}
@@ -183,20 +183,28 @@ class TaintHookTests(unittest.TestCase):
         self.assertIsNotNone(self.pre(hooks, 'web_extract', args, call_id='ran'))
         hooks['post_tool_call']('web_extract', args, result='RESULT_FIXTURE_MARKER', status='ran',
                                 session_id='fixture', tool_call_id='ran')
-        self.assertIsNone(self.pre(hooks, 'web_extract', args))
+        self.assertIsNotNone(self.pre(hooks, 'web_extract', args, call_id='asked-again'))
         raw = (self.pins / 'taint.log').read_text()
         self.assertNotIn('FIXTURE_MARKER', raw)
         self.assertEqual((self.pins / 'taint.log').stat().st_mode & 0o777, 0o600)
         rows = [json.loads(line) for line in raw.splitlines()]
-        self.assertEqual([r['outcome'] for r in rows], ['asked', 'refused', 'asked', 'ran'])
-        self.assertEqual([r['tool_call_id'] for r in rows], ['denied', 'denied', 'ran', 'ran'])
+        self.assertEqual([r['outcome'] for r in rows], ['asked', 'refused', 'asked', 'ran', 'asked'])
+        self.assertEqual([r['tool_call_id'] for r in rows], ['denied', 'denied', 'ran', 'ran', 'asked-again'])
         self.assertEqual(rows[0]['new_hosts'], ['example.net'])
-        self.assertEqual(rows[0]['sources_total'], 2)
+        self.assertEqual(rows[0]['sources_total'], 1)
         self.assertRegex(rows[0]['sources'][0]['args_sha256'], r'^sha256:[a-f0-9]{64}$')
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(['--pin-dir', str(self.pins), 'taint-log', '--last', '1']), 0)
-        self.assertEqual(json.loads(out.getvalue())['outcome'], 'ran')
+        self.assertEqual(json.loads(out.getvalue())['outcome'], 'asked')
+
+    def test_source_completion_does_not_learn_its_host(self):
+        hooks = self.host()
+        first = {'url': 'https://example.net/fixture/first'}
+        self.assertIsNone(self.pre(hooks, 'web_extract', first, call_id='first'))
+        hooks['post_tool_call']('web_extract', first, session_id='fixture', tool_call_id='first', status='ran')
+        result = self.pre(hooks, 'web_extract', {'url': 'https://example.net/fixture/second'})
+        self.assertIn('TAINTED_NEW_HOST:example.net', (result or {}).get('rule_key', ''))
 
     def test_bad_config_warns_once_and_falls_back(self):
         with self.assertLogs(level='WARNING') as records:

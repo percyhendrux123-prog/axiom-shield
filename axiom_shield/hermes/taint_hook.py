@@ -83,7 +83,8 @@ class TaintHooks:
                 audit = audit_record(key, session, call_id, tool_name, args_hash, decision, self.settings)
             if source:
                 session.note(source, track)
-            hosts = tuple(h for h in decision.hosts if h != UNPARSED) if decision.code == "CLEAN" or audit else ()
+            hosts = (tuple(h for h in decision.hosts if h != UNPARSED)
+                     if not source and (decision.code == "CLEAN" or audit) else ())
             provisional = bool(source and source.provisional)
             if track is not None and (hosts or provisional or audit):
                 session.tracked_calls.add(track)

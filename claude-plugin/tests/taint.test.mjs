@@ -53,6 +53,16 @@ function fixture(options = {}) {
 const bash = { tool: 'Bash', input: { command: 'ls' }, sessionId: 'fixture' }
 const web = { tool: 'WebFetch', input: { url: `https://example.com/path?note=${secret}` }, sessionId: 'fixture' }
 
+test('a source completion does not learn its host', async () => {
+  const f = fixture()
+  const first = { ...web, input: { url: 'https://example.net/fixture/first' }, toolCallId: 'first' }
+  assert.equal((await f.check(first)).decision, 'allow')
+  await f.call(first, { text: 'fixture' })
+  const second = { ...first, input: { url: 'https://example.net/fixture/second' }, toolCallId: 'second' }
+  assert.equal((await f.check(second)).decision, 'ask')
+  assert.equal(JSON.parse(f.files.get(logPath)).code, 'TAINTED_NEW_HOST')
+})
+
 test('mod observes the web result, asks a person for Bash, and logs audit and outcome', async () => {
   const f = fixture()
   const unchanged = { decision: 'allow', decider: 'default' }

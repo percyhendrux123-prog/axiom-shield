@@ -337,7 +337,7 @@ export function makeTaintHooks(settings, append) {
       const kind = await sourceKind(e.tool, args, ctx)
       if (kind && (!matching || kind !== checked.kind)) await note(state, kind, e.tool, args)
       return { state, row: matching ? checked.row : undefined,
-        hosts: decision.code === 'CLEAN' || decision.action === 'approve' ? (decision.hosts ?? []) : [] }
+        hosts: !kind && !checked?.kind && (decision.code === 'CLEAN' || decision.action === 'approve') ? (decision.hosts ?? []) : [] }
     })
     if (!prepared) return { deny: uncheckedReason }
     const result = await next(e)
