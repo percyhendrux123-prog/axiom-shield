@@ -31,16 +31,29 @@ function filesystem({ exists, read, stat, lstat, write, rename, remove }) {
     release: async (path, version) => {
       if (!(await remove(path, { ifVersion: version })).isDeleted) throw new Error('Shield lost its store lock')
     },
-    replace: async (path, contents, mode) => {
+    replace: async (path, contents, mode, withoutMode) => {
       const suffix = Array.from(crypto.getRandomValues(new Uint32Array(4)), x => x.toString(16).padStart(8, '0')).join('')
       const temp = `${path}.shield-${suffix}`
       const created = await write(temp, contents, { ifVersion: 0, ...(mode ? { mode } : {}) })
       if (!created.isSet) throw new Error('Shield temporary file already exists')
+      let version = created.version
       try {
-        if (mode && ((await statIfPresent(temp))?.mode & 0o777) !== mode) throw new Error('Private Shield file mode unavailable')
+        if (mode) {
+          const info = await statIfPresent(temp, lstat)
+          if (info?.kind !== 'file' || info.isLink) throw new Error('Unsafe Shield temporary file')
+          if (typeof info.mode === 'number') {
+            if ((info.mode & 0o777) !== mode) throw new Error('Unsafe Shield file mode')
+          } else {
+            // Claude Code omits POSIX mode; only sanitized exit audit rows may opt in.
+            if (!withoutMode) throw new Error('Private Shield file mode unavailable')
+            const updated = await write(temp, withoutMode(), { ifVersion: version })
+            if (!updated.isSet) throw new Error('Shield temporary file changed')
+            version = updated.version
+          }
+        }
         await rename(temp, path)
       }
-      catch (error) { await remove(temp, { ifVersion: created.version }); throw error }
+      catch (error) { await remove(temp, { ifVersion: version }); throw error }
     },
   }
 }
@@ -106,9 +119,15 @@ async function writeExitLog(io, directory, row) {
   }
   if (!claim) throw new Error('Shield exit log is busy')
   try {
+    const info = await io.lstat(log)
+    if (info && (info.kind !== 'file' || info.isLink ||
+      (typeof info.mode === 'number' && (info.mode & 0o777) !== 0o600))) throw new Error('Unsafe exit log')
     const old = await io.read(log) ?? ''
     if (old && !old.endsWith('\n')) throw new Error('Incomplete exit log')
-    await io.replace(log, old + canonical(row) + '\n', 0o600)
+    await io.replace(log, old + canonical(row) + '\n', 0o600, () => {
+      row.mode_unverified = true
+      return old + canonical(row) + '\n'
+    })
   } finally { await io.release(lock, claim) }
 }
 

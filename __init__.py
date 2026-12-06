@@ -94,4 +94,6 @@ def register(ctx):
             if 'hold_stream' in params or any(p.kind == Parameter.VAR_KEYWORD for p in params.values()):
                 ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output, hold_stream=True)
             else:
-                logging.getLogger(__name__).info('Axiom Shield: this Hermes host does not expose hold_stream; cannot protect live reply delivery.')
+                ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output)
+                logging.getLogger(__name__).warning('Axiom Shield: this Hermes host does not expose hold_stream; '
+                                                    'only the final reply is rewritten, not the live stream.')

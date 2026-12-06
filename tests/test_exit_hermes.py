@@ -134,3 +134,12 @@ class ExitHookTests(unittest.TestCase):
         self.assertEqual(self.pre(hooks, 'write_file', args)['action'], 'approve')
         self.assertNotIn(host, (self.pins / 'taint.log').read_text())
         self.assertNotIn(host, (self.pins / 'exit.log').read_text())
+
+    def test_legacy_host_registers_after_delivery_transform(self):
+        self.seed()
+        with self.assertLogs(level='WARNING') as warnings:
+            hooks = m1.TaintHookTests.host(self, modules=['exit'])
+        self.assertIn('does not expose hold_stream', '\n'.join(warnings.output))
+        render = hooks['transform_llm_output']
+        self.assertIsNone(render('ordinary text'))
+        self.assertNotIn(MARKER, render(MARKER))

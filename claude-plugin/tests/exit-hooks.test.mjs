@@ -158,3 +158,44 @@ test('independent mod instances serialize concurrent private audit writes', asyn
   const audit = f.files.get('/fixture/pins/exit.log').value.trim().split('\n').map(JSON.parse)
   assert.deepEqual(audit.map(row => row.session).sort(), ['fixture-one', 'fixture-two'])
 })
+
+test('exit log and alert record unverified mode when the host omits mode', async () => {
+  const f = fixture({ modules: ['exit'], alert_command: ['fixture-alert'] })
+  const stat = f.host.fs.stat, write = f.host.fs.write
+  f.host.fs.stat = async (...args) => {
+    const { mode, ...info } = await stat(...args)
+    return info
+  }
+  f.host.fs.write = (path, value, { ifVersion } = {}) => write(path, value, { ifVersion })
+  const [out] = await step(f, [{ kind: 'text', index: 0, text: marker }], { answer: marker })
+  assert.ok(!out[0].text.includes(marker))
+  await f.fire('tool.call', event('Bash', { command: marker }))
+  const raw = f.files.get('/fixture/pins/exit.log')?.value
+  assert.ok(raw, 'the fake host must receive the audit file')
+  assert.ok(!raw.includes(marker))
+  const rows = raw.trim().split('\n').map(JSON.parse)
+  assert.deepEqual(rows.map(row => [row.code, row.mode_unverified]),
+    [['EXIT_REPLY_REWRITTEN', true], ['EXIT_CANARY', true]])
+  const [alert] = f.alerts
+  assert.deepEqual(JSON.parse(alert.stdin), rows[1])
+  assert.ok(!alert.stdin.includes(marker))
+})
+
+test('exit log rejects a numerically reported nonprivate mode', async () => {
+  const f = fixture({ modules: ['exit'] }), stat = f.host.fs.stat
+  f.host.fs.stat = async path => {
+    const info = await stat(path)
+    return path.includes('/exit.log.shield-') ? { ...info, mode: 0o644 } : info
+  }
+  await step(f, [{ kind: 'text', index: 0, text: marker }], { answer: marker })
+  assert.ok(!f.files.has('/fixture/pins/exit.log'))
+  assert.ok(![...f.files.keys()].some(path => path.includes('/exit.log.shield-')))
+})
+
+test('unknown turn events are not released by the reply guard', async () => {
+  const f = fixture({ modules: ['exit'] })
+  const event = { kind: 'future-display', text: 'ordinary placeholder' }
+  const [out, done] = await step(f, [event, { kind: 'stop' }], { answer: 'ordinary text' })
+  assert.ok(!out.includes(event))
+  assert.equal(done.answer, WITHHELD)
+})

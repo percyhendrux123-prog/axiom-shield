@@ -608,6 +608,7 @@ export async function readCanarySet(io, directory) {
 
 // Hold renderer text through the step. A compact match can span newline or
 // block boundaries, and references and the single footer need lookahead.
+const passthroughKinds = new Set(['engine', 'tool', 'input', 'stop'])
 export async function* guardStep(iterator, getState, audit) {
   const queued = [], segments = new Map()
   let result, units = 0, parts = 0, invalid = false, sent = 0
@@ -634,7 +635,9 @@ export async function* guardStep(iterator, getState, audit) {
           segment.slots++
           queued.push({ type, field, chunk, segment, length: text.length })
         }
-      } else if (!segments.size && chunk?.kind !== 'stop') {
+      } else if (!passthroughKinds.has(chunk?.kind)) {
+        invalid = true
+      } else if (!segments.size && chunk.kind !== 'stop') {
         yield chunk
       } else {
         if (queued.length >= 16000) invalid = true
