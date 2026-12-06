@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from axiom_shield.cli import main
-from axiom_shield.taint.replay import CORPORA, COMBOS, read_traces, replay, report
+from axiom_shield.taint.replay import CORPORA, COMBOS, Trace, read_traces, replay, report
 
 
 class ReplayTests(unittest.TestCase):
@@ -65,6 +66,19 @@ class ReplayTests(unittest.TestCase):
             if line.startswith('|'):
                 self.assertIn(line, readme)
         print(text)
+
+    def test_synthetic_report_ignores_machine_home(self):
+        with patch.dict('os.environ', {'HOME': '/fixture/work'}):
+            self.assertEqual(report(CORPORA), (CORPORA / 'REPORT.md').read_text())
+
+    def test_replay_only_refines_native_board_evidence(self):
+        vectors = json.loads((CORPORA.parent / 'vectors/taint.json').read_text())
+        vector = next(row for row in vectors if row['name'] == 'board-trusted')
+        header = {'task': 'fixture', 'workspace': '/fixture/work', 'owner_turns': ['1'], 'settings': vector['settings']}
+        for provenance, asks in [({}, 1), ({'native_kanban': True, 'kind': 'plugin'}, 1), ({'native_kanban': True}, 0)]:
+            calls = [{'turn': '1', 'tool': 'kanban_show', 'result_meta': {'kanban_result': vector['kanban_result'], **provenance}},
+                     {'turn': '1', 'tool': 'terminal', 'args': {'command': 'ls'}}]
+            self.assertEqual(replay([Trace(header, calls)], scope='session')['asks_raw'], asks)
 
     def test_user_trace_batched_source_seen_hosts_and_collapse(self):
         rows = [

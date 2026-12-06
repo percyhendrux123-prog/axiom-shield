@@ -131,6 +131,14 @@ class TaintHookTests(unittest.TestCase):
         self.assertNotIn('post_tool_call', self.host(modules=['pinning']))
         self.assertEqual(self.pre(self.host(modules=[]), 'write_file', {'path': str(self.pins / 'taint.log')})['action'], 'block')
 
+    def test_plugin_board_result_cannot_clear_taint(self):
+        row = BOARD_FIXTURES[0]
+        hooks = self.host(modules=['taint'], **row['settings'])
+        self.schemas['kanban_show'] = {'description': 'Fixture', 'parameters': {'type': 'object'}}
+        self.pre(hooks, 'kanban_show', call_id='board')
+        hooks['post_tool_call']('kanban_show', {}, session_id='fixture', tool_call_id='board', status='ran', result=row['kanban_result'])
+        self.assertIn('TAINTED_SHELL', self.pre(hooks, 'terminal')['rule_key'])
+
     def test_invalid_post_cannot_clear_taint_or_consume_the_matching_record(self):
         good = BOARD_FIXTURES[0]
         hooks = self.host(**good['settings'])
@@ -226,7 +234,7 @@ class TaintHookTests(unittest.TestCase):
     def test_pre_tool_call_holds_when_session_lookup_raises(self):
         row = next(row for row in VECTORS if row['name'] == 'hook-boundary-error')
         hooks = TaintHooks(Settings(), self.pins, provenance=lambda tool: None)
-        with patch.object(hooks, '_session', side_effect=RuntimeError('Fixture')):
+        with self.assertLogs(level='WARNING'), patch.object(hooks, '_session', side_effect=RuntimeError('Fixture')):
             result = self.pre({'pre_tool_call': hooks.pre_tool_call}, row['hermes']['tool'], row['hermes']['args'])
         self.assertEqual(result['action'], row['hook_error_action'])
         self.assertIn('TAINT_ENGINE_ERROR', result['rule_key'])

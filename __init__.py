@@ -21,7 +21,8 @@ def register(ctx):
 
     pinning = "pinning" in settings.modules
     taint = (TaintHooks(settings, hook.config["pin_dir"], provenance=lambda name: hook.adapter.classify(
-        name, core_toolsets=hook.config["core_toolsets"])) if "taint" in settings.modules else None)
+        name, core_toolsets=hook.config["core_toolsets"]), native_kanban=lambda: hook.adapter.is_builtin("kanban_show"))
+        if "taint" in settings.modules else None)
 
     def pre(tool_name, args, **kw):
         # Even with pinning disabled, keep the pin-directory/owner-command guard.

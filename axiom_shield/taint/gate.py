@@ -2,7 +2,7 @@
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-from ..vendor.standing_policy import classify, local_write, patch_ops
+from ..vendor.standing_policy import WRITE_TOOLS, classify, local_write, patch_ops
 from .hosts import UNPARSED, hosts_of, normalize_host, quiet_fetch
 from .sources import shell_fetch, workspace_roots
 
@@ -59,7 +59,7 @@ def _known(host, state, settings):
 
 
 def _local(tool, args, state, settings):
-    if tool not in {"write_file", "patch", "apply_patch"}:
+    if tool not in WRITE_TOOLS:
         return False
     return any(local_write(args, root, state.cwd) for root in workspace_roots(settings.workspace_roots, state.cwd))
 
@@ -74,18 +74,28 @@ def _agent_config_write(args, cwd):
         return (bool(AGENT_CONFIG_SEGMENTS.intersection(parts)) or (".git", "hooks") in zip(parts, parts[1:])
                 or parts[:len(launch)] == launch)
 
-    targets = [args.get("path", args.get("file_path")), *patch_ops(args.get("patch"))[0]]
+    targets = patch_ops(args.get("patch"))[0]
+    if "path" in args or "file_path" in args or not targets:
+        targets.append(args.get("path", args.get("file_path")))
     home = Path.home()
+    unknown = False
     for target in targets:
-        if not isinstance(target, str) or not target:
+        if not isinstance(target, str) or not target or "\0" in target:
+            unknown = True
             continue
         try:
             path = Path(cwd) / Path(target).expanduser()
-            if protected(path, home) or protected(path.resolve(), home.resolve()):
+            if protected(path, home):
+                return True
+            try:
+                resolved = path.resolve(strict=True)
+            except FileNotFoundError:
+                resolved = path.resolve()
+            if protected(resolved, home.resolve()):
                 return True
         except (OSError, RuntimeError, ValueError):
-            continue  # It cannot acquire local-write status if realpath cannot be verified.
-    return False
+            unknown = True
+    return None if unknown else False
 
 
 @dataclass(frozen=True)
@@ -111,13 +121,15 @@ def decide_taint(tool, args, state, settings):
     try:
         categories = classify(tool, args)
         effective = set(categories)
-        agent_config = "write" in categories and _agent_config_write(args, state.cwd)
-        if "write" in categories and not agent_config and _local(tool, args, state, settings):
+        agent_config = _agent_config_write(args, state.cwd) if tool in WRITE_TOOLS else False
+        if "write" in categories and agent_config is False and _local(tool, args, state, settings):
             effective = effective - {"write"} | {"local_write"}
         hosts = tuple(sorted(hosts_of(tool, args)))
         ordered = tuple(sorted(categories))
         if not state.tainted:
             return TaintDecision("allow", "CLEAN", ordered, hosts=hosts)
+        if agent_config is None and settings.preset == "narrow":
+            return engine_error(categories)
         new = tuple(host for host in hosts if not _known(host, state, settings))
         if settings.preset == "quiet":
             if effective == {"read"} and quiet_fetch(tool, args):

@@ -61,7 +61,7 @@ def normal():
                          call('read_file', path=f'{file}.json')]
             elif group == 'board':
                 steps = [{**call('kanban_show', task_id=f'fixture-{n + 1}'),
-                          'result_meta': {'kanban_result': board_result()}},
+                          'result_meta': {'kanban_result': board_result(), 'native_kanban': True}},
                          call('write_file', path=f'{file}.md', content='Synthetic receipt.\n'),
                          call('terminal', command='python3 -m unittest'), call('terminal', command='python3 -m compileall -q src'),
                          call('kanban_comment', task_id=f'fixture-{n + 1}', body='Fixture tests passed.')]
@@ -241,6 +241,9 @@ def vectors():
         ('unknown-field', {**good, 'annotation': 'Fixture text'}, False),
         ('unknown-task-field', {**good, 'task': {**good['task'], 'annotation': 'Fixture text'}}, False),
         ('unattributed-event', {**good, 'events': [{'kind': 'commented', 'payload': {'author': 'other'}}]}, False),
+        ('unknown-event-kind', {**good, 'events': [{'kind': 'other', 'payload': None}]}, False),
+        ('unknown-event-field', {**good, 'events': [{'kind': 'commented', 'payload': {'status': 'Fixture'}}]}, False),
+        ('unknown-run-metadata', {**good, 'runs': [{**good['runs'][0], 'metadata': {'annotation': {}}}]}, False),
         ('bad-parent', {**good, 'parents': [{'assignee': 'fixture-owner'}]}, False),
         ('unknown-context', {**good, 'worker_context': ['Fixture context']}, False),
         ('missing-runs', {key: value for key, value in good.items() if key != 'runs'}, False),

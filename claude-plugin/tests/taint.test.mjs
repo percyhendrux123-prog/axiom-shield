@@ -204,6 +204,12 @@ test('tool.check registers a fail-closed catch that preserves a downstream deny'
   assert.equal(await catcher(f.$, event, Object.assign(async () => denied, { called: true })), denied)
 })
 
+test('narrow still asks when the hook cannot establish its session', async () => {
+  const f = fixture({ preset: 'narrow' })
+  f.$.session.cwd = () => { throw new Error('Fixture') }
+  assert.equal((await f.check(bash)).decision, 'ask')
+})
+
 test('pin store protection remains first even when only taint is enabled', async () => {
   const f = fixture({ modules: ['taint'] })
   await f.call(web)
@@ -238,6 +244,9 @@ test('new workspace writes resolve the parent but do not treat missing links as 
   assert.equal((await f.check(write('config-link'))).decision, 'ask')
   assert.equal((await f.check(write('CLAUDE.md'))).decision, 'ask')
   assert.equal((await f.check(write('../new.md'))).decision, 'ask')
+  const narrow = fixture({ preset: 'narrow' })
+  await narrow.call(web)
+  assert.equal((await narrow.check(write('dangling'))).decision, 'ask')
 })
 
 test('Kanban trust clears only after a known shape and trusted authors', async () => {

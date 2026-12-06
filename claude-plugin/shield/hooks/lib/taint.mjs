@@ -193,16 +193,40 @@ const boardFields = new Set('task parents unsatisfied_parents children comments 
 const taskFields = new Set(('id title body status assignee tenant priority workspace_kind workspace_path created_by ' +
   'created_at started_at completed_at result current_run_id model_override provider_override completion_contract last_failure_error').split(' '))
 const runFields = new Set('id profile status outcome summary error metadata started_at ended_at'.split(' '))
+const runMetadata = new Set(['tests', 'tests_run', 'changed_files', 'decisions', 'findings', 'review_outcome'])
 const eventFields = new Set('kind payload created_at run_id'.split(' '))
-const eventMeta = new Set(('author assignee profile created_by len status parents creator_task_id tenant workspace_kind ' +
-  'workspace_path branch_name project_id skills goal_mode model_override provider_override lock expires run_id pid started_at parent').split(' '))
-const workerResultFields = new Set(['claim_lock', 'exit_code', 'last_output'])
-const authors = new Set(['author', 'assignee', 'profile', 'created_by'])
+const eventPayloads = new Map(Object.entries({
+  created: ('assignee status parents creator_task_id tenant workspace_kind workspace_path branch_name ' +
+    'project_id skills goal_mode model_override provider_override').split(' '),
+  claimed: ['lock', 'expires', 'run_id'], spawned: ['pid', 'started_at', 'run_id'],
+  owner_admitted: ['db', 'session_id', 'request_id', 'pid', 'birth'], worker_bound: ['pid', 'claim_lock', 'birth'],
+  commented: ['author', 'len'], linked: ['parent', 'child'], unlinked: ['parent', 'child'], promoted: [],
+  heartbeat: ['note'], worker_result: ['pid', 'claim_lock', 'exit_code', 'last_output'],
+}).map(([key, fields]) => [key, new Set(fields)]))
 const object = value => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
 const shape = (value, fields) => object(value) && Object.keys(value).every(key => fields.has(key))
-const ids = value => Array.isArray(value) && [...value].every(id => typeof id === 'string' && /^t_[0-9a-f]{8}$/.test(id))
 const scalar = value => value === null || ['string', 'number', 'boolean'].includes(typeof value)
 const rows = (value, fn) => Array.isArray(value) && [...value].every(fn)
+const ids = value => rows(value, id => typeof id === 'string' && id.length === 10 && /^t_[0-9a-f]{8}$/.test(id))
+const stringList = value => rows(value, item => typeof item === 'string')
+const runValue = ([key, value]) => key !== 'metadata' || value === null ? scalar(value)
+  : shape(value, runMetadata) && Object.values(value).every(item => scalar(item) || stringList(item))
+
+function trustedEvent(row, trusted, runIds) {
+  if (!shape(row, eventFields) || !eventPayloads.has(row.kind) || !scalar(row.created_at ?? null) ||
+      (row.run_id != null && !Number.isInteger(row.run_id))) return false
+  const { kind, payload } = row
+  if (payload == null) return kind === 'heartbeat' || kind === 'promoted'
+  if ((kind === 'heartbeat' || kind === 'worker_result') && !runIds.has(row.run_id)) return false
+  if (!shape(payload, eventPayloads.get(kind))) return false
+  if ((kind === 'created' && !trusted.includes(payload.assignee)) || (kind === 'commented' && !trusted.includes(payload.author))) return false
+  return Object.entries(payload).every(([key, value]) => {
+    if (key === 'parents') return ids(value)
+    if (key === 'skills') return value === null || stringList(value)
+    if (key === 'parent' || key === 'child') return ids([value])
+    return scalar(value)
+  })
+}
 
 // Only a native, structured result can supply board authorship. Do not parse arbitrary tool text.
 function trustedKanban(result, trusted) {
@@ -214,17 +238,9 @@ function trustedKanban(result, trusted) {
   if (!rows(waiting, row => shape(row, new Set(['id', 'status'])) && ids([row.id]) && typeof row.status === 'string')) return false
   if (!rows(comments, row => shape(row, new Set(['author', 'body', 'created_at'])) &&
       trusted.includes(row.author) && Object.values(row).every(scalar))) return false
-  if (!rows(runs, row => shape(row, runFields) && trusted.includes(row.profile) &&
-      Object.entries(row).every(([key, value]) => scalar(value) || (key === 'metadata' && object(value))))) return false
+  if (!rows(runs, row => shape(row, runFields) && trusted.includes(row.profile) && Object.entries(row).every(runValue))) return false
   const runIds = new Set(runs.map(row => row.id).filter(Number.isInteger))
-  return rows(events, row => {
-    if (!shape(row, eventFields) || typeof row.kind !== 'string') return false
-    if (row.payload === null || !Object.hasOwn(row, 'payload')) return true
-    const linked = row.kind === 'worker_result' && runIds.has(row.run_id)
-    return object(row.payload) && Object.entries(row.payload).every(([key, value]) =>
-      (eventMeta.has(key) || (linked && workerResultFields.has(key))) &&
-      (authors.has(key) ? trusted.includes(value) : key === 'parents' ? ids(value) : scalar(value)))
-  })
+  return rows(events, row => trustedEvent(row, trusted, runIds))
 }
 
 function quietFetch(tool, args) {
@@ -250,6 +266,7 @@ export async function decideTaint(tool, args, state, ctx, isReadOnly) {
     if (write && !write.config && await insideResolvedWorkspace(write.real, ctx)) effective = effective.map(c => c === 'write' ? 'local_write' : c)
     const hosts = hostsOf(tool, args)
     if (!state.sources_total) return { action: 'allow', code: 'CLEAN', categories, new_hosts: [], hosts }
+    if (ctx.settings.preset === 'narrow' && write && !write.config && !write.real) return engineError(categories, [])
     const known = host => host !== UNPARSED && (state.seen_hosts.has(host) || ctx.settings.allowed_hosts.some(item =>
       host === item || (item.startsWith('*.') && host.endsWith(item.slice(1)))))
     let new_hosts = hosts.filter(host => !known(host))
@@ -392,14 +409,7 @@ export function makeTaintHooks(settings, append) {
             readOnly: e.isReadOnly === true, approvedCode: decision.action === 'approve' ? decision.code : null })
         }
       })
-    } catch {
-      if (decision?.action === 'approve') decision = engineError(decision.categories, [])
-      else {
-        const fallback = await decideTaint(e.tool, input(e), { sources_total: 1 },
-          { settings, realPath: () => undefined }, e.isReadOnly)
-        if (fallback.action !== 'allow') decision = engineError(fallback.categories, [])
-      }
-    }
+    } catch { decision = engineError(decision?.categories ?? [], []) }
     if (decided?.decision === 'ask' || decided?.decision === 'deny') return decided
     return decision?.action === 'approve' ? { decision: 'ask', decider: 'person', reason: decision.message } : decided
   }

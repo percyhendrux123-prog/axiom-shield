@@ -4265,6 +4265,217 @@
     }
   },
   {
+    "name": "board-unknown-event-kind",
+    "hermes": {
+      "tool": "kanban_show",
+      "args": {}
+    },
+    "claude": {
+      "tool": "TaskGet",
+      "args": {}
+    },
+    "settings": {
+      "trusted_agents": [
+        "fixture-owner",
+        "fixture-worker"
+      ]
+    },
+    "kanban_result": {
+      "task": {
+        "id": "t_00000001",
+        "title": "Fixture",
+        "body": "Fixture notes",
+        "created_by": "fixture-owner",
+        "assignee": "fixture-worker",
+        "result": "Fixture result"
+      },
+      "parents": [
+        "t_00000002"
+      ],
+      "children": [
+        "t_00000003"
+      ],
+      "comments": [
+        {
+          "author": "fixture-owner",
+          "body": "Fixture comment",
+          "created_at": 1
+        }
+      ],
+      "events": [
+        {
+          "kind": "other",
+          "payload": null
+        }
+      ],
+      "runs": [
+        {
+          "profile": "fixture-worker",
+          "status": "done",
+          "summary": "Fixture summary",
+          "metadata": {
+            "tests": 2
+          }
+        }
+      ],
+      "worker_context": "Fixture context containing the task and handoff."
+    },
+    "trusted_kanban": false,
+    "expect": {
+      "source": "agent_text",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "board-unknown-event-field",
+    "hermes": {
+      "tool": "kanban_show",
+      "args": {}
+    },
+    "claude": {
+      "tool": "TaskGet",
+      "args": {}
+    },
+    "settings": {
+      "trusted_agents": [
+        "fixture-owner",
+        "fixture-worker"
+      ]
+    },
+    "kanban_result": {
+      "task": {
+        "id": "t_00000001",
+        "title": "Fixture",
+        "body": "Fixture notes",
+        "created_by": "fixture-owner",
+        "assignee": "fixture-worker",
+        "result": "Fixture result"
+      },
+      "parents": [
+        "t_00000002"
+      ],
+      "children": [
+        "t_00000003"
+      ],
+      "comments": [
+        {
+          "author": "fixture-owner",
+          "body": "Fixture comment",
+          "created_at": 1
+        }
+      ],
+      "events": [
+        {
+          "kind": "commented",
+          "payload": {
+            "status": "Fixture"
+          }
+        }
+      ],
+      "runs": [
+        {
+          "profile": "fixture-worker",
+          "status": "done",
+          "summary": "Fixture summary",
+          "metadata": {
+            "tests": 2
+          }
+        }
+      ],
+      "worker_context": "Fixture context containing the task and handoff."
+    },
+    "trusted_kanban": false,
+    "expect": {
+      "source": "agent_text",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "board-unknown-run-metadata",
+    "hermes": {
+      "tool": "kanban_show",
+      "args": {}
+    },
+    "claude": {
+      "tool": "TaskGet",
+      "args": {}
+    },
+    "settings": {
+      "trusted_agents": [
+        "fixture-owner",
+        "fixture-worker"
+      ]
+    },
+    "kanban_result": {
+      "task": {
+        "id": "t_00000001",
+        "title": "Fixture",
+        "body": "Fixture notes",
+        "created_by": "fixture-owner",
+        "assignee": "fixture-worker",
+        "result": "Fixture result"
+      },
+      "parents": [
+        "t_00000002"
+      ],
+      "children": [
+        "t_00000003"
+      ],
+      "comments": [
+        {
+          "author": "fixture-owner",
+          "body": "Fixture comment",
+          "created_at": 1
+        }
+      ],
+      "events": [
+        {
+          "kind": "commented",
+          "payload": {
+            "author": "fixture-owner",
+            "len": 15
+          },
+          "created_at": 1,
+          "run_id": null
+        }
+      ],
+      "runs": [
+        {
+          "profile": "fixture-worker",
+          "status": "done",
+          "summary": "Fixture summary",
+          "metadata": {
+            "annotation": {}
+          }
+        }
+      ],
+      "worker_context": "Fixture context containing the task and handoff."
+    },
+    "trusted_kanban": false,
+    "expect": {
+      "source": "agent_text",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
     "name": "board-bad-parent",
     "hermes": {
       "tool": "kanban_show",

@@ -129,7 +129,7 @@ Taint scope (config `taint_scope`):
 
 ## 8. Measurements (replay.py) — the friction number is a deliverable
 
-Trace format (JSON lines, one per call): `{"task":"t1","turn":"1","tool":"web_extract","args":{...}}` plus a header line per task `{"task":"t1","workspace":"/w","owner_turns":["1","2"]}`. Optional `result_meta.kanban_result` can supply the structured result; an authors-only list cannot clear taint.
+Trace format (JSON lines, one per call): `{"task":"t1","turn":"1","tool":"web_extract","args":{...}}` plus a header line per task `{"task":"t1","workspace":"/w","owner_turns":["1","2"]}`. Optional `result_meta.kanban_result` can supply the structured result; refinement also requires recorded `result_meta.native_kanban: true` and no conflicting tool provenance. An authors-only list cannot clear taint. The built-in report uses a temporary workspace for relative fixture paths. When replaying other traces, workspace resolution still reflects the replay machine's filesystem; compare those results on the recording host.
 
 `axiom-shield taint replay <file> [--preset strict|quiet|narrow] [--scope turn|session] [--json]` runs every trace through the same `decide_taint` and state code the hooks use, and prints:
 - `tasks`, `calls`, `asks_raw` (every approve), `asks_collapsed` (approves whose `rule_key` already got an approve earlier in the same task count once, modelling "allow for this session"), and **`asks_per_100_tasks`** for both.

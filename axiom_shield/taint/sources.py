@@ -137,11 +137,22 @@ _TASK_FIELDS = set(("id title body status assignee tenant priority workspace_kin
                     "created_at started_at completed_at result current_run_id model_override provider_override "
                     "completion_contract last_failure_error").split())
 _RUN_FIELDS = set("id profile status outcome summary error metadata started_at ended_at".split())
+_RUN_METADATA = {"tests", "tests_run", "changed_files", "decisions", "findings", "review_outcome"}
 _EVENT_FIELDS = set("kind payload created_at run_id".split())
-_EVENT_META = set(("author assignee profile created_by len status parents creator_task_id tenant workspace_kind "
-                    "workspace_path branch_name project_id skills goal_mode model_override provider_override "
-                    "lock expires run_id pid started_at parent").split())
-_EVENT_TEXT = {"worker_result": {"claim_lock", "exit_code", "last_output"}}
+_EVENT_PAYLOADS = {
+    "created": set(("assignee status parents creator_task_id tenant workspace_kind workspace_path branch_name "
+                    "project_id skills goal_mode model_override provider_override").split()),
+    "claimed": {"lock", "expires", "run_id"},
+    "spawned": {"pid", "started_at", "run_id"},
+    "owner_admitted": {"db", "session_id", "request_id", "pid", "birth"},
+    "worker_bound": {"pid", "claim_lock", "birth"},
+    "commented": {"author", "len"},
+    "linked": {"parent", "child"},
+    "unlinked": {"parent", "child"},
+    "promoted": set(),
+    "heartbeat": {"note"},
+    "worker_result": {"pid", "claim_lock", "exit_code", "last_output"},
+}
 _TASK_ID = re.compile(r"t_[0-9a-f]{8}")
 
 
@@ -157,18 +168,35 @@ def _scalar(value):
     return value is None or isinstance(value, (str, int, float, bool))
 
 
+def _string_list(value):
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _run_value(key, value):
+    if key != "metadata" or value is None:
+        return _scalar(value)
+    return _shape(value, _RUN_METADATA) and all(_scalar(item) or _string_list(item) for item in value.values())
+
+
 def _event(row, trusted, run_ids):
-    if not _shape(row, _EVENT_FIELDS) or not isinstance(row.get("kind"), str):
+    if not _shape(row, _EVENT_FIELDS) or row.get("kind") not in _EVENT_PAYLOADS:
         return False
+    kind = row["kind"]
     payload = row.get("payload")
+    if not _scalar(row.get("created_at")) or (row.get("run_id") is not None and type(row["run_id"]) is not int):
+        return False
     if payload is None:
-        return True
-    fields = _EVENT_META
-    if row.get("run_id") in run_ids:
-        fields = fields | _EVENT_TEXT.get(row["kind"], set())
-    return _shape(payload, fields) and all(
-        value in trusted if key in {"author", "assignee", "profile", "created_by"}
-        else _ids(value) if key == "parents"
+        return kind in {"heartbeat", "promoted"}
+    if kind in {"heartbeat", "worker_result"} and row.get("run_id") not in run_ids:
+        return False
+    if not _shape(payload, _EVENT_PAYLOADS[kind]):
+        return False
+    if kind == "created" and payload.get("assignee") not in trusted or kind == "commented" and payload.get("author") not in trusted:
+        return False
+    return all(
+        _ids(value) if key == "parents"
+        else (value is None or _string_list(value)) if key == "skills"
+        else _ids([value]) if key in {"parent", "child"}
         else _scalar(value) for key, value in payload.items())
 
 
@@ -193,9 +221,8 @@ def trusted_kanban(result, trusted):
         if not isinstance(comments, list) or not all(_shape(row, {"author", "body", "created_at"}) and
                 row.get("author") in trusted and all(map(_scalar, row.values())) for row in comments):
             return False
-        if not isinstance(runs, list) or not all(_shape(row, _RUN_FIELDS) and row.get("profile") in trusted and all(
-                (_scalar(value) or isinstance(value, dict)) if key == "metadata" else _scalar(value)
-                for key, value in row.items()) for row in runs):
+        if not isinstance(runs, list) or not all(_shape(row, _RUN_FIELDS) and row.get("profile") in trusted and
+                all(_run_value(*item) for item in row.items()) for row in runs):
             return False
         run_ids = {row["id"] for row in runs if type(row.get("id")) is int}
         return isinstance(events, list) and all(_event(row, trusted, run_ids) for row in events)

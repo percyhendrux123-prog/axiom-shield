@@ -16,7 +16,7 @@ class RegistryAdapter:
     def names(self):
         return tuple((self._names or self._registry().get_all_tool_names)())
 
-    def _is_builtin(self, name):
+    def is_builtin(self, name):
         if self._builtin is not None:
             return self._builtin(name)
         registry = self._registry()
@@ -38,7 +38,7 @@ class RegistryAdapter:
                 except ImportError:
                     TOOLSETS = {}
                 core = TOOLSETS
-            if group in core_toolsets or (group in core and self._is_builtin(name)):
+            if group in core_toolsets or (group in core and self.is_builtin(name)):
                 return None
             kind, server = "plugin", group
         if kind not in scopes:

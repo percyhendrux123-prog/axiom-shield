@@ -198,6 +198,12 @@ class PolicyTests(unittest.TestCase):
                            ('write_file', {'path': 'sub/CLAUDE.md'})]:
             self.assertEqual(gate.decide_taint(tool, args, self.state, self.settings).code, 'TAINTED_WRITE')
 
+    def test_narrow_unverifiable_direct_write_holds(self):
+        self.state.note(is_source('web_search', {}, self.ctx))
+        settings = gate.Settings(preset='narrow')
+        (self.cwd / 'unresolved').symlink_to('unresolved')
+        self.assertEqual(gate.decide_taint('write_file', {'path': 'unresolved'}, self.state, settings).code, 'TAINT_ENGINE_ERROR')
+
     def test_state_lru_turns_and_source_cap(self):
         states = TaintState(limit=2)
         first = states.session('a', str(self.cwd))

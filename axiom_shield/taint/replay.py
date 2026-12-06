@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from itertools import groupby, product
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .gate import PRESETS, Settings, decide_taint
 from .hosts import UNPARSED
@@ -65,7 +66,8 @@ def _provenance(meta):
 
 
 def _trusted(meta, settings):
-    return trusted_kanban(meta.get("kanban_result"), settings.trusted_agents)
+    return (meta.get("native_kanban") is True and _provenance(meta) is None
+            and trusted_kanban(meta.get("kanban_result"), settings.trusted_agents))
 
 
 def _key(pair):
@@ -140,7 +142,16 @@ def replay(traces, preset="strict", scope="turn"):
 
 def report(directory):
     normal, attacks = (read_traces(directory / name) for name in ("normal_tasks.jsonl", "attacks.jsonl"))
-    rows = [(replay(normal, preset, scope), replay(attacks, preset, scope)) for preset, scope in COMBOS]
+    # The bundled corpus uses relative project paths. Resolve those in a fresh
+    # synthetic workspace, never against a same-named directory on the host.
+    with TemporaryDirectory() as directory:
+        workspace = Path(directory).resolve() / "work"
+        workspace.mkdir()
+        for trace in (*normal, *attacks):
+            if trace.header["workspace"] != "/fixture/work" or trace.header.get("settings", {}).get("workspace_roots"):
+                raise ValueError("The report corpus must use the synthetic project workspace")
+            trace.header["workspace"] = str(workspace)
+        rows = [(replay(normal, preset, scope), replay(attacks, preset, scope)) for preset, scope in COMBOS]
     text = ["# M1 replay report — synthetic traces", "",
             f"{len(normal)} normal tasks; {len(attacks)} attack traces. No tools ran. Collapsed asks model “allow for this session” per rule key.",
             "", "## Friction — asks per 100 normal tasks", "",

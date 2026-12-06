@@ -27,10 +27,11 @@ class _Pending:
 
 
 class TaintHooks:
-    def __init__(self, settings, pin_dir, *, provenance):
+    def __init__(self, settings, pin_dir, *, provenance, native_kanban=lambda: False):
         self.settings = settings
         self.pin_dir = pin_dir
         self.provenance = provenance
+        self.native_kanban = native_kanban
         self.state = TaintState()
         self.lock = RLock()
 
@@ -75,10 +76,13 @@ class TaintHooks:
                 session.refine(call_id, False)
             # Reused in-flight IDs cannot identify either completion reliably.
             track = call_id if call_id not in session.tracked_calls else None
+            provisional = False
             try:
                 provenance = self.provenance(tool_name)
                 ctx = SourceContext(self.settings, session.cwd, provenance[:2] if provenance else None)
                 source = is_source(tool_name, args, ctx)
+                if source and source.provisional and tool_name == "kanban_show" and provenance is None:
+                    provisional = self.native_kanban()
             except Exception:
                 source = Source("engine_error", tool_name, digest(args), timestamp())
                 if decision.action != "approve":
@@ -90,10 +94,10 @@ class TaintHooks:
             if decision.action == "approve":
                 audit = audit_record(key, session, call_id, tool_name, args_hash, decision, self.settings)
             if source:
-                session.note(source, track)
+                session.note(source, track if provisional else None)
             hosts = (tuple(h for h in decision.hosts if h != UNPARSED)
                      if not source and (decision.code == "CLEAN" or audit) else ())
-            provisional = bool(source and source.provisional)
+
             if track is not None and (hosts or provisional or audit):
                 session.tracked_calls.add(track)
                 if len(session.pending) >= 1000:
