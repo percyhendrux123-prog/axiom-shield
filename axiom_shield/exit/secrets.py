@@ -16,7 +16,11 @@ ADDED = (
 )
 SECRET_RULES = {rule: (name, re.compile(pattern, re.ASCII | (re.I if ignore_case else 0)))
                 for rule, name, pattern, ignore_case in RULES + ADDED}
-CARVEOUT = ('EXAMPLE', 'example', 'xxxxxxxx', 'dummy', 'test_', 'sk_test_')
+# Exact public example from the AWS documentation; never match arbitrary look-alike words.
+DOC_EXAMPLES = {'AKIA' + 'IOSFODNN7EXAMPLE'}
+# Stripe's live matcher already excludes these. The generic credential rules
+# also know these particular prefixes, but no provider's live rule is exempted.
+STRIPE_TEST = re.compile(r'(?:sk|pk)_test_[A-Za-z0-9]+\Z')
 
 
 def find_secrets(view, store):
@@ -26,7 +30,7 @@ def find_secrets(view, store):
     for rule, (_, pattern) in SECRET_RULES.items():
         for match in pattern.finditer(view.text):
             value = match[1] if rule in ('possible', 'http_auth') else match[0]
-            if any(marker in value for marker in CARVEOUT):
+            if value in DOC_EXAMPLES or (rule in ('possible', 'http_auth') and STRIPE_TEST.fullmatch(value)):
                 continue
             if rule == 'wetpaint' and verify_key(store.key, value.lower()):
                 continue

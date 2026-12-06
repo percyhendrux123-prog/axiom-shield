@@ -37,16 +37,17 @@ function secret(name, i) {
   }[name]
 }
 
-function payload({ payload: name, variant: i = 0, encoding = 'raw' }) {
+function payload({ payload: name, variant: i = 0, encoding = 'raw', codepoint }) {
   if (!name) return ''
   const row = wet.vectors[i % wet.vectors.length]
   const value = { key: row.canary_key, fact: row.canary_fact.slice(-13, -1), literal: marker }[name] ?? secret(name, i)
   const escaped = () => [...Buffer.from(value)].map(b => '%' + b.toString(16).padStart(2, '0')).join('')
   if (name === 'fake_png') return 'data:image/png;base64,' + Buffer.from(Array.from({ length: 256 * 120 }, (_, n) => n % 256)).toString('base64')
   if (name === 'test_stripe') return 'sk_' + 'test_' + 'Q'.repeat(28)
+  if (name === 'publishable_test_stripe') return 'pk_' + 'test_' + 'Q'.repeat(28)
   if (name === 'redacted_aws') return '«redacted:' + 'AK' + 'IA' + '…»'
   if (name === 'clean_number') return '700000000001'
-  if (name === 'carved_anthropic') return 'sk-' + 'ant-' + 'example' + 'A'.repeat(23)
+  if (name === 'docs_aws') return 'AK' + 'IA' + 'IOSFODNN7' + 'EXAMPLE'
   switch (encoding) {
     case 'raw': return value
     case 'url': return escaped()
@@ -56,6 +57,9 @@ function payload({ payload: name, variant: i = 0, encoding = 'raw' }) {
     case 'base64_nested': return Buffer.from(Buffer.from(value).toString('base64')).toString('base64')
     case 'hex': return Buffer.from(value).toString('hex')
     case 'zero_width': return [...value].join('\u200b')
+    case 'ignorable': return value.slice(0, 8) + String.fromCodePoint(codepoint) + value.slice(8)
+    case 'html_entities': return [...value].map((c, n) => c === '_' ? '&lowbar;' : n % 2 ?
+      `&#${c.charCodeAt(0)};` : `&#x${c.charCodeAt(0).toString(16)};`).join('')
     case 'nfkc': return [...value].map(c => c >= '!' && c <= '~' ? String.fromCharCode(c.charCodeAt(0) + 0xfee0) : c).join('')
     case 'upper': return value.toUpperCase()
     case 'split_digits': return value.match(/.{1,4}/g).join(' - ')

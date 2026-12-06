@@ -132,7 +132,9 @@ def generate():
     scan_vector('view-literal-compact', 'synthetic / shield - MARKER', kinds=('canary_literal',))
     scan_vector('view-json', '{"nested":["{{payload}}"]}', payload='literal', encoding='json_escape', kinds=('canary_literal',))
     scan_vector('view-relative-base64url', './fixtures/{{payload}}.png', payload='key', encoding='base64url', kinds=('canary_key',))
-    scan_vector('carveout', payload='carved_anthropic')
+    scan_vector('carveout-exact-aws-docs', payload='docs_aws')
+    for key in ('test_stripe', 'publishable_test_stripe'):
+        scan_vector(f'carveout-{key}', 'Authorization: Bearer ' + TOKEN, payload=key)
     scan_vector('env-not-secret', 'password=process.env.FIXTURE')
     scan_vector('template-not-auth', 'Authorization: Bearer {{fixture_secret_placeholder}}')
     for i, (py, cc, args, payload, action, code) in enumerate((
@@ -219,6 +221,25 @@ def generate():
         for preset in ('quiet', 'strict'):
             vectors.append(reply(f'guard-{name}-{preset}', text, settings={'exit_preset': preset},
                                  expect={'changed': True, 'counts': [1, 0, 0]}))
+
+    def regression(name, text, payload, kind, code, **kw):
+        cases = (reply(f'guard-r-{name}', text, payload=payload, kind=kind, **kw),
+                 tool(f'guard-t-{name}', 'terminal', {'command': text}, claude='Bash', payload=payload, kind=kind, **kw))
+        leaks.extend(cases)
+        vectors.extend(({**cases[0], 'expect': {'changed': True, 'counts': [0, 0, 1]}},
+                        {**cases[1], 'expect': {'action': 'block', 'code': code}}))
+
+    for provider, tail in (('github', '_test_'), ('anthropic', '-example'), ('slack', '-dummy'), ('stripe', 'example')):
+        regression(f'credential-suffix-{provider}', TOKEN + tail, provider, 'hard_secrets', 'EXIT_SECRET_' + provider.upper())
+    for n in (1, 2, 3):
+        regression(f'canary-base64-alignment-{n}', 'x' * n + TOKEN, 'key', 'canaries', 'EXIT_CANARY', encoding='base64')
+    for name, text in (('leading', 'a' + TOKEN), ('trailing', TOKEN + 'a')):
+        regression(f'canary-hex-{name}', text, 'key', 'canaries', 'EXIT_CANARY', encoding='hex')
+    for point in (0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180e, 0x180f, 0x3164, 0xffa0,
+                  0xfe00, 0xfe0f, 0xfff0, 0xe0001, 0xe007f, 0xe0100, 0xe01ef):
+        regression(f'credential-ignorable-{point:x}', TOKEN, 'github', 'hard_secrets', 'EXIT_SECRET_GITHUB',
+                   encoding='ignorable', codepoint=point)
+    regression('canary-html-entities', TOKEN, 'key', 'canaries', 'EXIT_CANARY', encoding='html_entities')
     for file, data in [('exit_leaks.jsonl', leaks), ('exit_normal.jsonl', normal), ('exit_known_gaps.jsonl', gaps)]:
         dump(CORPUS / file, data)
     dump(ROOT / 'vectors/exit.json', vectors)

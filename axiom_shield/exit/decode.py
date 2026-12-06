@@ -2,6 +2,7 @@
 import base64
 import binascii
 from dataclasses import dataclass
+from html import unescape
 import json
 import re
 from unicodedata import category, normalize
@@ -10,8 +11,13 @@ LIMIT = 2**20
 MAX_VIEWS = 64
 B64 = re.compile(r"[A-Za-z0-9+/_-]{16,}={0,2}")
 URL_PATH = re.compile(r"(?:[a-z]+:)?//[^/\s<>\"'?#]+/([^\s<>\"'?#)]+)", re.I | re.ASCII)
+DATA_BASE64 = re.compile(r'data:[^,\s<>"\']*;base64,([A-Za-z0-9+/_-]+={0,2})', re.I | re.ASCII)
 HEX = re.compile(r"[a-fA-F0-9]{24,}")
 PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
+ENTITY = re.compile(r'&(?:#(?:[xX][0-9A-Fa-f]+|[0-9]+);?|[A-Za-z][A-Za-z0-9]{0,30};?)')
+# Default_Ignorable_Code_Point in addition to the Cf category. Include reserved
+# code points in the property, not just the assigned variation selectors/tags.
+IGNORABLE = re.compile(r'[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\u3164\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
 
 
 class ScanError(ValueError):
@@ -58,7 +64,18 @@ class Finding:
 
 
 def normalized(text):
-    return ''.join(c for c in normalize('NFKC', text) if category(c) != 'Cf')
+    return IGNORABLE.sub('', ''.join(c for c in normalize('NFKC', text) if category(c) != 'Cf'))
+
+
+def _entity_value(token):
+    if token.startswith('&#'):
+        digits = token[2:].rstrip(';')
+        hexa = digits.startswith(('x', 'X'))
+        digits = (digits[1:] if hexa else digits).lstrip('0') or '0'
+        if len(digits) > (6 if hexa else 7):
+            return '\ufffd'
+        token = '&#' + ('x' if hexa else '') + digits + ';'
+    return unescape(token)
 
 
 def fragments(view, name, edits):
@@ -115,15 +132,29 @@ def _printable(data):
 
 def _runs(text):
     yield from ((m.start(), m.end(), m[0], 'base64') for m in B64.finditer(text))
+    # A data URL has one base64 body. Slash characters there are not path
+    # separators; treating them as such consumes the view cap on ordinary images.
+    path_text = DATA_BASE64.sub(lambda m: m[0][:m.start(1) - m.start()] + ' ' * len(m[1]), text)
     # The slash before a URL path is syntax but also in the base64 alphabet.
-    for path in URL_PATH.finditer(text):
+    for path in URL_PATH.finditer(path_text):
         start = path.start(1)
         for match in re.finditer(r'(?:^|/)([A-Za-z0-9+/_-]{16,}={0,2})', path[1]):
             yield start + match.start(1), start + match.end(1), match[1], 'base64'
     # Local paths and nested argument fragments can carry the same transport.
-    for match in re.finditer(r'/([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])', text):
+    for match in re.finditer(r'/([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])', path_text):
         yield match.start(1), match.end(1), match[1], 'base64'
-    yield from ((m.start(), m.end(), m[0], 'hex') for m in HEX.finditer(text) if len(m[0]) % 2 == 0)
+    yield from ((m.start(), m.end(), m[0], 'hex') for m in HEX.finditer(text))
+
+
+def _alignments(token, name):
+    raw = token.rstrip('=')
+    quantum, minimum = (4, 16) if name == 'base64' else (2, 24)
+    for offset in range(quantum):
+        value = raw[offset:]
+        if len(value) % quantum == 1:
+            value = value[:-1]
+        if len(value) >= minimum:
+            yield value
 
 
 def _json_strings(value, depth=0):
@@ -145,7 +176,7 @@ def views(text, *, json_views=True):
         raise ScanError('Text exceeds exit inspection size')
     found, seen = [], set()
 
-    def add(view, b64_depth=0, hex_done=False, json_depth=0):
+    def add(view, b64_depth=0, hex_done=False, json_depth=0, html_done=False):
         if not view.text:
             if not found:
                 found.append(view)
@@ -170,16 +201,22 @@ def views(text, *, json_views=True):
                     raise ScanError('Exit inspection view limit')
                 seen.add(identity)
                 found.append(current)
+                if not html_done:
+                    edits = [(m.start(), m.end(), decoded) for m in ENTITY.finditer(current.text)
+                             if (decoded := _entity_value(m[0])) != m[0]]
+                    if edits:
+                        add(fragments(current, 'html', edits), b64_depth, hex_done, json_depth, True)
                 for start, end, token, name in _runs(current.text):
                     if (name == 'base64' and b64_depth >= 2) or (name == 'hex' and hex_done):
                         continue
-                    try:
-                        decoded = _printable(_b64(token) if name == 'base64' else bytes.fromhex(token))
-                    except (ValueError, binascii.Error):
-                        continue
-                    if decoded:
-                        add(View(name, decoded, whole=current.span(start, end)), b64_depth + (name == 'base64'),
-                            hex_done or name == 'hex', json_depth)
+                    for value in _alignments(token, name):
+                        try:
+                            decoded = _printable(_b64(value) if name == 'base64' else bytes.fromhex(value))
+                        except (ValueError, binascii.Error):
+                            continue
+                        if decoded:
+                            add(View(name, decoded, whole=current.span(start, end)), b64_depth + (name == 'base64'),
+                                hex_done or name == 'hex', json_depth, html_done)
                 trimmed = current.text.lstrip()
                 if json_views and trimmed.startswith(('{', '[')):
                     try:
@@ -190,7 +227,7 @@ def views(text, *, json_views=True):
                         raise ScanError('Exit inspection JSON limit')
                     for item in _json_strings(doc):
                         if item != current.text:
-                            add(View('json', item, whole=current.span(0, len(current.text))), b64_depth, hex_done, json_depth + 1)
+                            add(View('json', item, whole=current.span(0, len(current.text))), b64_depth, hex_done, json_depth + 1, html_done)
 
     add(View('raw', text))
     # Compact/digit views are produced lazily by the canary scanner so they

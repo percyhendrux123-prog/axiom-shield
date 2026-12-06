@@ -64,12 +64,13 @@ On every tool call: M3 self-protection and pin check first (block), then M2 (blo
 
 Every scanned string is checked in each of these views (cap: 64 views per string, 1 MB per string; over a cap, see the fail rule in section 7):
 1. raw;
-2. normalized: NFKC, then remove Unicode format/zero-width characters (category Cf) and soft hyphens;
+2. normalized: NFKC, then remove Unicode format characters (category Cf) and Default_Ignorable_Code_Point characters;
 3. URL-decoded, repeated until stable, max 3 rounds (applied to raw and normalized);
-4. base64 / base64url: every run of ≥16 chars from the base64 alphabet (padding optional) that decodes to ≥ 75% printable UTF-8, max 2 nested rounds;
-5. hex: every run of ≥ 24 hex digits with even length that decodes to ≥ 75% printable;
+4. base64 / base64url: every run of ≥16 chars from the base64 alphabet (padding optional) at offsets 0–3 that decodes to ≥ 75% printable UTF-8, max 2 nested rounds;
+5. hex: every run of ≥24 hex digits at offsets 0–1 that decodes to ≥75% printable UTF-8, discarding an unmatched trailing nibble;
 6. compact: view 2 lower-cased with every char that is not `[a-z0-9]` removed (used for canary keys as `rpklive…`, literals and fact digits);
 7. digit-only: view 2 with all non-digits removed (fact numbers only; a match must be a contiguous 12-digit run in the digit-only projection of a window no longer than 40 chars of view 2, to keep long numeric text from matching by chance).
+8. HTML character references: one round of named and decimal/hexadecimal numeric reference decoding.
 Also JSON strings inside strings: a string value that parses as JSON (object/array) is walked like args.
 
 Not claimed (go in `exit_known_gaps.jsonl`, reported, not required to catch): splitting one canary across several tool calls, ROT13 or other ciphers, numbers spelled out in words, translation, images/screenshots, compression (gzip/zip), encryption, a canary written to a file and sent by path (`curl -d @file`; M1 gates `shell` while tainted).
@@ -82,7 +83,7 @@ Added for M2:
 8. AWS access key id `(?<![A-Z0-9])(AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])`  9. Slack `xox[abprs]-[A-Za-z0-9-]{10,}`  10. Stripe live `(sk|rk)_live_[A-Za-z0-9]{20,}` and `whsec_[A-Za-z0-9]{20,}`  11. Telegram bot token `(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])`  12. JWT `eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`  13. `wetpaint-style key`: `rpk_live_` token that is not one of ours  14. HTTP auth header value with a literal credential: `Authorization: (Bearer|Basic|Token) <≥16 chars not starting with $ or {{>`.
 Soft rule (approve, never block): 15. Key leash rule 8 "possible credential setting" (vendored as-is).
 
-Test-key carve-out: a match whose value contains `EXAMPLE`, `example`, `xxxxxxxx`, `dummy`, `test_` or `sk_test_` is not a hit (documented; keeps fixtures and docs usable). Rules apply on the raw, normalized, URL-decoded, base64 and hex views, not on compact/digit-only views.
+Test-key carve-out: the exact AWS documentation example (`AKIA` + `IOSFODNN7EXAMPLE`) is exempt. Stripe `sk_test_` and `pk_test_` with an alphanumeric credential body are recognized as test mode by the generic credential rules; they are not Stripe live keys. No substring or suffix exception applies. Rules apply on the raw, normalized, URL-decoded, base64, hex and HTML views, not on compact/digit-only views.
 
 ## 7. Tool-call decision (gate.py; both front ends implement exactly this)
 

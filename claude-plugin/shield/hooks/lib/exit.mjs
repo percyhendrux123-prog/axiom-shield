@@ -2,12 +2,13 @@
 import { RULES } from './vendor/keyleash-rules.mjs'
 import { classify } from './vendor/standing-policy.mjs'
 import { hostsOf, normalizeHost } from './taint.mjs'
+import { namedEntities } from './html-entities.mjs'
 
 const UNPARSED = '<unparsed>'
 const encoder = new TextEncoder()
 const LIMIT = 2 ** 20
 const bytes = value => encoder.encode(value)
-const normalize = value => value.normalize('NFKC').replace(/\p{Cf}/gu, '')
+const normalize = value => value.normalize('NFKC').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
 const compact = value => value.toLowerCase().replace(/[^a-z0-9]/g, '')
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 const hexBytes = str => Uint8Array.from(str.match(/../g) ?? [], part => parseInt(part, 16))
@@ -79,17 +80,27 @@ function normalized(v) {
 
 function* runs(text) {
   for (const m of text.matchAll(/[A-Za-z0-9+/_-]{16,}={0,2}/g)) yield [m.index, m.index + m[0].length, m[0], 'base64']
-  for (const m of text.matchAll(/(?:[a-z]+:)?\/\/[^/\s<>"'?#]+\/([^\s<>"'?#)]+)/gi)) {
+  const pathText = text.replace(/(data:[^,\s<>"']*;base64,)([A-Za-z0-9+/_-]+={0,2})/gi, (_, prefix, body) => prefix + ' '.repeat(body.length))
+  for (const m of pathText.matchAll(/(?:[a-z]+:)?\/\/[^/\s<>"'?#]+\/([^\s<>"'?#)]+)/gi)) {
     const start = m.index + m[0].length - m[1].length
     for (const part of m[1].matchAll(/(?:^|\/)([A-Za-z0-9+/_-]{16,}={0,2})/g)) {
       const end = start + part.index + part[0].length
       yield [end - part[1].length, end, part[1], 'base64']
     }
   }
-  for (const part of text.matchAll(/\/([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])/g)) {
+  for (const part of pathText.matchAll(/\/([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])/g)) {
     yield [part.index + 1, part.index + part[0].length, part[1], 'base64']
   }
-  for (const m of text.matchAll(/[a-fA-F0-9]{24,}/g)) if (!(m[0].length % 2)) yield [m.index, m.index + m[0].length, m[0], 'hex']
+  for (const m of text.matchAll(/[a-fA-F0-9]{24,}/g)) yield [m.index, m.index + m[0].length, m[0], 'hex']
+}
+
+function* alignments(token, name) {
+  const [quantum, minimum] = name === 'base64' ? [4, 16] : [2, 24], raw = token.replace(/=+$/, '')
+  for (let offset = 0; offset < quantum; offset++) {
+    let value = raw.slice(offset)
+    if (value.length % quantum === 1) value = value.slice(0, -1)
+    if (value.length >= minimum) yield value
+  }
 }
 
 function* jsonStrings(value, depth = 0) {
@@ -102,7 +113,7 @@ function* jsonStrings(value, depth = 0) {
 export function views(text, jsonViews = true) {
   if (typeof text !== 'string' || bytes(text).length > LIMIT) throw new Error('Text exceeds exit inspection size')
   const found = [], seen = new Set()
-  function add(v, depth = 0, hex = false, jsonDepth = 0) {
+  function add(v, depth = 0, hex = false, jsonDepth = 0, htmlDone = false) {
     if (!v.text) { if (!found.length) found.push(v); return }
     for (const seed of [v, normalized(v)]) {
       let current = seed
@@ -118,17 +129,26 @@ export function views(text, jsonViews = true) {
         if (seen.has(identity)) continue
         if (found.length >= 64 || bytes(current.text).length > LIMIT) throw new Error('Exit inspection view limit')
         seen.add(identity); found.push(current)
+        if (!htmlDone) {
+          const edits = [...current.text.matchAll(entityPattern)].flatMap(m => {
+            const value = entityValue(m[0])
+            return value === m[0] ? [] : [[m.index, m.index + m[0].length, value]]
+          })
+          if (edits.length) add(editsFor(current, 'html', edits), depth, hex, jsonDepth, true)
+        }
         for (const [start, end, token, name] of runs(current.text)) {
           if ((name === 'base64' && depth >= 2) || (name === 'hex' && hex)) continue
-          const decoded = printable(name === 'base64' ? base64Bytes(token) : hexBytes(token))
-          if (decoded) add(view(name, decoded, undefined, current.span(start, end)), depth + Number(name === 'base64'), hex || name === 'hex', jsonDepth)
+          for (const value of alignments(token, name)) {
+            const decoded = printable(name === 'base64' ? base64Bytes(value) : hexBytes(value))
+            if (decoded) add(view(name, decoded, undefined, current.span(start, end)), depth + Number(name === 'base64'), hex || name === 'hex', jsonDepth, htmlDone)
+          }
         }
         if (jsonViews && /^[\[{]/.test(current.text.trimStart())) {
           let doc
           try { doc = JSON.parse(current.text) } catch { continue }
           if (jsonDepth >= 10) throw new Error('Exit inspection JSON limit')
           for (const item of jsonStrings(doc)) if (item !== current.text) {
-            add(view('json', item, undefined, current.span(0, current.text.length)), depth, hex, jsonDepth + 1)
+            add(view('json', item, undefined, current.span(0, current.text.length)), depth, hex, jsonDepth + 1, htmlDone)
           }
         }
       }
@@ -256,13 +276,15 @@ const ADDED = [
   ['http_auth', 'HTTP authorization credential', /\bAuthorization["']?[ \t]*:[ \t]*["']?(?:Bearer|Basic|Token)[ \t]+(?!\$|\{\{)([^\s"'<>;,]{16,})/gi],
 ]
 const secretRules = new Map([...RULES, ...ADDED].map(([id, name, re]) => [id, { name, re }]))
-const carveout = ['EXAMPLE', 'example', 'xxxxxxxx', 'dummy', 'test_', 'sk_test_']
+const docExamples = new Set(['AKIA' + 'IOSFODNN7EXAMPLE'])
+const stripeTest = /^(?:sk|pk)_test_[A-Za-z0-9]+$/
 export async function findSecrets(v, store) {
   if (v.name === 'compact' || v.name === 'digits') return []
   const hits = []
   for (const [rule, { re }] of secretRules) for (const m of v.text.matchAll(re)) {
     const value = ['http_auth', 'possible'].includes(rule) ? m[1] : m[0]
-    if (carveout.some(marker => value.includes(marker)) || (rule === 'wetpaint' && await store.verify(value.toLowerCase()))) continue
+    if (docExamples.has(value) || (['possible', 'http_auth'].includes(rule) && stripeTest.test(value)) ||
+        (rule === 'wetpaint' && await store.verify(value.toLowerCase()))) continue
     const end = m.index + m[0].length
     hits.push(finding(rule === 'possible' ? 'secret_soft' : 'secret', v, rule === 'http_auth' ? end - value.length : m.index, end, { rule }))
   }
@@ -365,15 +387,26 @@ const auto = /<((?:(?:https?|ftp|wss?):|[/\\]{2})[^<>\s]+)>/gi
 const cssUrl = /\burl\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^\s)]+))[ \t\r\n\f]*\)/gi
 const cssUrls = value => Array.from(value.matchAll(cssUrl), m => m[1] ?? m[2] ?? m[3])
 const imageAttrs = new Set(['src', 'poster', 'background', 'data'])
-const entities = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', colon: ':', sol: '/', bsol: '\\', percnt: '%', period: '.',
-  Tab: '\t', NewLine: '\n', nbsp: '\u00a0', lowbar: '_', hyphen: '-', num: '#', quest: '?', equals: '=', comma: ',' }
-function unescape(text) {
-  return text.replace(/&(?:#(x[0-9a-f]+|[0-9]+)(?:;|(?=[^0-9a-f]|$))|([A-Za-z]+);)/gi, (all, number, name) => {
-    if (!number) return Object.hasOwn(entities, name) ? entities[name] : all
-    const code = /^x/i.test(number) ? parseInt(number.slice(1), 16) : Number(number)
-    return code && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : '\ufffd'
-  })
+const entityPattern = /&(?:#(?:[xX][0-9A-Fa-f]+|[0-9]+);?|[A-Za-z][A-Za-z0-9]{0,30};?)/g
+const c1References = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ'
+function entityValue(token) {
+  if (!token.startsWith('&#')) {
+    const name = token.slice(1)
+    for (let i = name.length; i > 0; i--) {
+      const prefix = name.slice(0, i)
+      if (Object.hasOwn(namedEntities, prefix)) return namedEntities[prefix] + name.slice(i)
+    }
+    return token
+  }
+  const digits = token.slice(2).replace(/;$/, '')
+  const code = /^[xX]/.test(digits) ? parseInt(digits.slice(1), 16) : Number(digits)
+  if (!code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '\ufffd'
+  if (code >= 0x80 && code <= 0x9f) return c1References[code - 0x80]
+  if ((code < 0x20 && ![9, 10, 12, 13].includes(code)) || code === 0x7f ||
+      (code >= 0xfdd0 && code <= 0xfdef) || (code & 0xffff) >= 0xfffe) return ''
+  return String.fromCodePoint(code)
 }
+const unescape = text => text.replace(entityPattern, entityValue)
 export const hostAllowed = (host, allowed) => host !== UNPARSED && allowed.some(item => host === item || (item.startsWith('*.') && host.endsWith(item.slice(1))))
 export function destination(value) {
   value = unescape(value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])/g, '$1')).replace(/^[\x00-\x20<>]+|[\x00-\x20<>]+$/g, '')

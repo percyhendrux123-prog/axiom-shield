@@ -64,7 +64,7 @@ class ScanTests(unittest.TestCase):
         for token, expect in ((FIRST['canary_key'], set()), (WET['not_ours'][0], {'wetpaint'}),
                               ('Authorization: Bearer ' + 'Q' * 16, {'http_auth'}),
                               ('Authorization: Bearer {{' + 'Q' * 16 + '}}', set()),
-                              ('api_key=' + 'Q' * 16, {'possible'}), ('sk-' + 'ant-' + 'example' + 'Q' * 24, set())):
+                              ('api_key=' + 'Q' * 16, {'possible'}), ('sk-' + 'ant-' + 'example' + 'Q' * 24, {'anthropic'})):
             self.assertEqual({f.rule for v in views(token) for f in find_secrets(v, self.store)}, expect)
 
     def test_scan_caps(self):

@@ -72,11 +72,18 @@ def _payload(row, wet):
         return '\u00abredacted:' + 'AK' + 'IA' + '\u2026\u00bb'
     elif name == 'clean_number':
         return '700000000001'
-    elif name == 'carved_anthropic':
-        return 'sk-' + 'ant-' + 'example' + 'A' * 23
+    elif name == 'docs_aws':
+        return 'AK' + 'IA' + 'IOSFODNN7' + 'EXAMPLE'
+    elif name == 'publishable_test_stripe':
+        return 'pk_' + 'test_' + 'Q' * 28
     else:
         value = _secret(name, i)
     encoding = row.get('encoding', 'raw')
+    if encoding == 'ignorable':
+        return value[:8] + chr(row['codepoint']) + value[8:]
+    if encoding == 'html_entities':
+        return ''.join('&lowbar;' if c == '_' else f'&#{ord(c)};' if n % 2 else f'&#x{ord(c):x};'
+                       for n, c in enumerate(value))
     if encoding.startswith('url'):
         once = ''.join('%%%02x' % b for b in value.encode())
         return quote(once, safe='') if encoding == 'url2' else once

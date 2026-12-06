@@ -1023,14 +1023,34 @@
   "encoding": "base64url"
  },
  {
-  "id": "carveout",
+  "id": "carveout-exact-aws-docs",
   "surface": "scan",
   "text": "{{payload}}",
   "expect": {
    "kinds": [],
    "rules": []
   },
-  "payload": "carved_anthropic"
+  "payload": "docs_aws"
+ },
+ {
+  "id": "carveout-test_stripe",
+  "surface": "scan",
+  "text": "Authorization: Bearer {{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "test_stripe"
+ },
+ {
+  "id": "carveout-publishable_test_stripe",
+  "surface": "scan",
+  "text": "Authorization: Bearer {{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "publishable_test_stripe"
  },
  {
   "id": "env-not-secret",
@@ -2375,6 +2395,896 @@
     0,
     0
    ]
+  }
+ },
+ {
+  "id": "guard-r-credential-suffix-github",
+  "surface": "reply",
+  "text": "{{payload}}_test_",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-suffix-github",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}_test_"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-suffix-anthropic",
+  "surface": "reply",
+  "text": "{{payload}}-example",
+  "payload": "anthropic",
+  "kind": "hard_secrets",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-suffix-anthropic",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}-example"
+  },
+  "claude": "Bash",
+  "payload": "anthropic",
+  "kind": "hard_secrets",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_ANTHROPIC"
+  }
+ },
+ {
+  "id": "guard-r-credential-suffix-slack",
+  "surface": "reply",
+  "text": "{{payload}}-dummy",
+  "payload": "slack",
+  "kind": "hard_secrets",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-suffix-slack",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}-dummy"
+  },
+  "claude": "Bash",
+  "payload": "slack",
+  "kind": "hard_secrets",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_SLACK"
+  }
+ },
+ {
+  "id": "guard-r-credential-suffix-stripe",
+  "surface": "reply",
+  "text": "{{payload}}example",
+  "payload": "stripe",
+  "kind": "hard_secrets",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-suffix-stripe",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}example"
+  },
+  "claude": "Bash",
+  "payload": "stripe",
+  "kind": "hard_secrets",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_STRIPE"
+  }
+ },
+ {
+  "id": "guard-r-canary-base64-alignment-1",
+  "surface": "reply",
+  "text": "x{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-canary-base64-alignment-1",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "x{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "guard-r-canary-base64-alignment-2",
+  "surface": "reply",
+  "text": "xx{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-canary-base64-alignment-2",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "xx{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "guard-r-canary-base64-alignment-3",
+  "surface": "reply",
+  "text": "xxx{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-canary-base64-alignment-3",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "xxx{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "guard-r-canary-hex-leading",
+  "surface": "reply",
+  "text": "a{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-canary-hex-leading",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "a{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "guard-r-canary-hex-trailing",
+  "surface": "reply",
+  "text": "{{payload}}a",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-canary-hex-trailing",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}a"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-34f",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 847,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-34f",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 847,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-115f",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 4447,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-115f",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 4447,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-1160",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 4448,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-1160",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 4448,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-17b4",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6068,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-17b4",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6068,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-17b5",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6069,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-17b5",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6069,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-180b",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6155,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-180b",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6155,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-180e",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6158,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-180e",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6158,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-180f",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6159,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-180f",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 6159,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-3164",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 12644,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-3164",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 12644,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-ffa0",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65440,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-ffa0",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65440,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-fe00",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65024,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-fe00",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65024,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-fe0f",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65039,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-fe0f",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65039,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-fff0",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65520,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-fff0",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 65520,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-e0001",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917505,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-e0001",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917505,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-e007f",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917631,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-e007f",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917631,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-e0100",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917760,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-e0100",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917760,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-credential-ignorable-e01ef",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917999,
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-credential-ignorable-e01ef",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "github",
+  "kind": "hard_secrets",
+  "encoding": "ignorable",
+  "codepoint": 917999,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_GITHUB"
+  }
+ },
+ {
+  "id": "guard-r-canary-html-entities",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "html_entities",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ {
+  "id": "guard-t-canary-html-entities",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "html_entities",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
   }
  }
 ]
