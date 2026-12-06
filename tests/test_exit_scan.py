@@ -73,6 +73,11 @@ class ScanTests(unittest.TestCase):
             with self.assertRaises(ScanError):
                 views(text)
 
+    def test_valid_deep_json_still_fails_closed(self):
+        from axiom_shield.exit.decode import views, ScanError
+        with self.assertRaisesRegex(ScanError, 'JSON limit'):
+            views('[' * 20000 + '"fixture"' + ']' * 20000)
+
     def test_store_permissions_and_no_values_in_issue_records(self):
         from axiom_shield.exit.canary import CanaryStore
         with TemporaryDirectory() as tmp:

@@ -143,9 +143,11 @@ export function views(text, jsonViews = true) {
             if (decoded) add(view(name, decoded, undefined, current.span(start, end)), depth + Number(name === 'base64'), hex || name === 'hex', jsonDepth, htmlDone)
           }
         }
-        if (jsonViews && /^[\[{]/.test(current.text.trimStart())) {
+        const trimmed = current.text.trim()
+        if (jsonViews && ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+                          (trimmed.startsWith('[') && trimmed.endsWith(']')))) {
           let doc
-          try { doc = JSON.parse(current.text) } catch { continue }
+          try { doc = JSON.parse(trimmed) } catch { continue }
           if (jsonDepth >= 10) throw new Error('Exit inspection JSON limit')
           for (const item of jsonStrings(doc)) if (item !== current.text) {
             add(view('json', item, undefined, current.span(0, current.text.length)), depth, hex, jsonDepth + 1, htmlDone)
@@ -378,11 +380,12 @@ const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/
 const listingStart = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+/
 const rawStart = /^ {0,3}<(pre|style)(?=[\s/>])/i
 const rawEnd = { pre: /<\/pre\s*>/i, style: /<\/style\s*>/i }
-const inline = /(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())/g
+const bracket = /\\[\\\[\]!]|[\[\]]|\r?\n[ \t]*\r?\n/g
+const refLabel = /[ \t]*\[([^\[\]\r\n]{0,999})\]/y
 const tagPattern = /<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|\/>)(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
 const attrPattern = /([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
 const reference = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*)\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]+>|[^\s]+)[^\n]*/gm
-const use = /(!?)\[([^\]\n]*)\](?:[ \t]*\[([^\]\n]*)\])?/g
+
 const auto = /<((?:(?:https?|ftp|wss?):|[/\\]{2})[^<>\s]+)>/gi
 const cssUrl = /\burl\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^\s)]+))[ \t\r\n\f]*\)/gi
 const cssUrls = value => Array.from(value.matchAll(cssUrl), m => m[1] ?? m[2] ?? m[3])
@@ -459,17 +462,17 @@ function codeRanges(text) {
       for (const tick of part.matchAll(/(?<!`)`+(?!`)/g)) {
         const index = tick.index
         while (tag && tag.index + tag[0].length <= index) tag = tags.next().value
-        if (tag && tag.index <= index) continue
         let before = index
         while (before && part[before - 1] === '\\') before--
-        if ((index - before) % 2 === 0) ticks.push(tick)
+        ticks.push([tick, (index - before) % 2 === 0 && !(tag && tag.index <= index)])
       }
-      for (const tick of [...ticks].reverse()) {
+      for (const [tick, eligible] of [...ticks].reverse()) {
+        if (!eligible) { following.clear(); continue }
         if (following.has(tick[0])) pairs.set(tick.index, following.get(tick[0]))
         following.set(tick[0], tick.index + tick[0].length)
       }
       let until = 0
-      for (const tick of ticks) if (tick.index >= until && pairs.has(tick.index)) {
+      for (const [tick] of ticks) if (tick.index >= until && pairs.has(tick.index)) {
         until = pairs.get(tick.index); ranges.push([base + tick.index, base + until])
       }
       base += part.length
@@ -479,6 +482,7 @@ function codeRanges(text) {
   return ranges.sort((a, b) => a[0] - b[0])
 }
 
+const inlineTail = /\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)/y
 function inlineEnd(text, start) {
   let pos = start, first, last
   while (pos < text.length && /\s/.test(text[pos])) pos++
@@ -499,7 +503,8 @@ function inlineEnd(text, start) {
     }
     last = pos
   }
-  const tail = /^\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)/.exec(text.slice(pos))
+  inlineTail.lastIndex = pos
+  const tail = inlineTail.exec(text)
   return tail && !/\r?\n[ \t]*\r?\n/.test(tail[0]) && first !== last ? [pos + tail[0].length, text.slice(first, last)] : null
 }
 
@@ -519,13 +524,25 @@ export function* urlNodes(text) {
   for (const [a, b] of ranges) { parts.push(text.slice(cursor, a), text.slice(a, b).replace(/[^\n\r]/g, ' ')); cursor = b }
   const visible = parts.join('') + text.slice(cursor)
   const node = (start, end, kind, urls, label = '', ref = '') => ({ start, end, kind, urls, label, ref })
-  const imageRefs = new Set([...visible.matchAll(use)].filter(m => m[1]).map(m => refKey(m[3] || m[2])))
+  const imageRefs = new Set(), stack = []
+  for (const m of visible.matchAll(bracket)) {
+    const [token] = m, pos = m.index
+    if (token === '[') stack.push(pos)
+    else if (token === ']' && stack.length) {
+      const opening = stack.pop(), end = pos + 1, image = visible[opening - 1] === '!'
+      const parsed = visible[end] === '(' ? inlineEnd(text, end + 1) : null
+      if (parsed) candidates.push(node(opening - Number(image), parsed[0], image ? 'image' : 'link', [parsed[1]], visible.slice(opening + 1, pos)))
+      else if (image) {
+        refLabel.lastIndex = end
+        const explicit = refLabel.exec(visible)
+        const label = explicit?.[1] || (pos - opening <= 1000 ? visible.slice(opening + 1, pos) : '')
+        if (label) imageRefs.add(refKey(label))
+      }
+    } else if (/^[\r\n]/.test(token)) stack.length = 0
+  }
   for (const m of visible.matchAll(reference)) candidates.push(node(m.index + m[1].length, m.index + m[0].length,
     imageRefs.has(refKey(m[2])) ? 'image_ref' : 'link_ref', [m[3]], '', `[${m[2]}]`))
-  for (const m of visible.matchAll(inline)) {
-    const parsed = inlineEnd(text, m.index + m[1].length)
-    if (parsed) candidates.push(node(m.index, parsed[0], m[2] ? 'image' : 'link', [parsed[1]], m[3]))
-  }
+
   for (const m of visible.matchAll(tagPattern)) {
     const tag = m[1].toLowerCase(), urls = [], tagEnd = m.index + m[0].length
     let href = '', end = tagEnd
@@ -567,7 +584,7 @@ function replace(text, edits) {
   return parts.join('') + text.slice(cursor)
 }
 const hardHits = async (text, store) => (await scan(text, store)).filter(f => f.kind !== 'secret_soft')
-export async function replyBody(text, settings, store) {
+export async function replyBody(text, settings, store, labelDepth = 0) {
   const findings = await hardHits(text, store), bare = [...bareSpans(text)]
   const bareValues = new Set(bare.map(([, , value]) => value))
   const ranges = findings.map(f => [f.start, f.end, f])
@@ -608,9 +625,9 @@ export async function replyBody(text, settings, store) {
       let rewrite
       if (entry.ref) rewrite = `${entry.ref}: #removed-by-axiom-shield`
       else if (image) rewrite = `[image removed by Axiom Shield: ${hint}]`
-      else if (entry.kind === 'bare' || !entry.label) rewrite = `${hint} (link removed)`
+      else if (entry.kind === 'bare' || !entry.label || labelDepth >= 8) rewrite = `${hint} (link removed)`
       else {
-        const nested = await replyBody(unescape(entry.label).replace(/<[^>]*>/g, ''), settings, store)
+        const nested = await replyBody(unescape(entry.label).replace(/<[^>]*>/g, ''), settings, store, labelDepth + 1)
         images += nested.counts[0]; links += nested.counts[1]
         rewrite = `${nested.text} (link removed: ${hint})`
       }

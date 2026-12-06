@@ -76,6 +76,10 @@ def _payload(row, wet):
         return 'AK' + 'IA' + 'IOSFODNN7' + 'EXAMPLE'
     elif name == 'publishable_test_stripe':
         return 'pk_' + 'test_' + 'Q' * 28
+    elif name == 'deep_brackets':
+        return '[' * 20000
+    elif name == 'deep_balanced_brackets':
+        return '[' * 20000 + 'fixture' + ']' * 20000
     else:
         value = _secret(name, i)
     encoding = row.get('encoding', 'raw')

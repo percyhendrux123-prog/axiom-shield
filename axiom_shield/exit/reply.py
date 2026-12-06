@@ -62,7 +62,7 @@ def _sensitive(text, store):
     return _replace(text, edits), tuple(dict.fromkeys(f for _, _, f in ranges)), len(edits)
 
 
-def reply_body(text, settings, store):
+def reply_body(text, settings, store, *, _label_depth=0):
     text, findings, spans = _sensitive(text, store)
     edits, images, links = [], 0, 0
     for node in nodes(text):
@@ -80,12 +80,12 @@ def reply_body(text, settings, store):
                 replacement = f'{node.reference}: #removed-by-axiom-shield'
             elif image:
                 replacement = f'[image removed by Axiom Shield: {hint}]'
-            elif node.kind == 'bare' or not node.label:
+            elif node.kind == 'bare' or not node.label or _label_depth >= 8:
                 replacement = f'{hint} (link removed)'
             else:
                 # Remove nested destinations/markup from a discarded link label too.
                 label = re.sub(r'<[^>]*>', '', unescape(node.label))
-                inner, _, (n_images, n_links, _) = reply_body(label, settings, store)
+                inner, _, (n_images, n_links, _) = reply_body(label, settings, store, _label_depth=_label_depth + 1)
                 images, links = images + n_images, links + n_links
                 replacement = f'{inner} (link removed: {hint})'
             edits.append((node.start, node.end, replacement))

@@ -48,6 +48,8 @@ function payload({ payload: name, variant: i = 0, encoding = 'raw', codepoint })
   if (name === 'redacted_aws') return '«redacted:' + 'AK' + 'IA' + '…»'
   if (name === 'clean_number') return '700000000001'
   if (name === 'docs_aws') return 'AK' + 'IA' + 'IOSFODNN7' + 'EXAMPLE'
+  if (name === 'deep_brackets') return '['.repeat(20000)
+  if (name === 'deep_balanced_brackets') return '['.repeat(20000) + 'fixture' + ']'.repeat(20000)
   switch (encoding) {
     case 'raw': return value
     case 'url': return escaped()

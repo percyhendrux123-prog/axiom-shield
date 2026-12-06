@@ -15,6 +15,7 @@ DATA_BASE64 = re.compile(r'data:[^,\s<>"\']*;base64,([A-Za-z0-9+/_-]+={0,2})', r
 HEX = re.compile(r"[a-fA-F0-9]{24,}")
 PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
 ENTITY = re.compile(r'&(?:#(?:[xX][0-9A-Fa-f]+|[0-9]+);?|[A-Za-z][A-Za-z0-9]{0,30};?)')
+JSON_TOKEN = re.compile(r'''[{}\[\]:,]|[ \t\r\n]+|"(?:\\.|[^"\\\x00-\x1f])*"|true|false|null|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?''')
 # Default_Ignorable_Code_Point in addition to the Cf category. Include reserved
 # code points in the property, not just the assigned variation selectors/tags.
 IGNORABLE = re.compile(r'[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\u3164\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
@@ -217,12 +218,26 @@ def views(text, *, json_views=True):
                         if decoded:
                             add(View(name, decoded, whole=current.span(start, end)), b64_depth + (name == 'base64'),
                                 hex_done or name == 'hex', json_depth, html_done)
-                trimmed = current.text.lstrip()
-                if json_views and trimmed.startswith(('{', '[')):
+                trimmed = current.text.strip()
+                # Markdown often opens with a bracket; only hand complete
+                # container candidates to the JSON parser. Valid deep JSON is
+                # still subject to the existing fail-closed depth cap.
+                if json_views and (trimmed.startswith('{') and trimmed.endswith('}') or
+                                   trimmed.startswith('[') and trimmed.endswith(']')):
                     try:
                         doc = json.loads(trimmed)
                     except json.JSONDecodeError:
                         continue
+                    except RecursionError as error:
+                        # The stdlib parser can exhaust its stack on Markdown
+                        # before reporting a non-JSON token. Reject only actual
+                        # JSON candidates at the depth limit; lex without recursion.
+                        position = 0
+                        while token := JSON_TOKEN.match(trimmed, position):
+                            position = token.end()
+                        if position != len(trimmed):
+                            continue
+                        raise ScanError('Exit inspection JSON limit') from error
                     if json_depth >= 10:
                         raise ScanError('Exit inspection JSON limit')
                     for item in _json_strings(doc):

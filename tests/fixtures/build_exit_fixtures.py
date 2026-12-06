@@ -201,12 +201,14 @@ def generate():
     image = f'![fixture]({sample})'
     for name, text in (
         ('escaped-delimiter', '\\` ' + image + ' `'),
+        ('ambiguous-close-delimiter', '`literal\\` ' + image + ' `'),
         ('attribute-delimiter', f'<img alt="`" src="{sample}"> `` ` ``'),
         ('invalid-fence-info', '```fixture`\n' + image + '\n```'),
         ('quoted-reference', f'![a][fixture]\n\n> [fixture]: {sample}'),
         ('listed-reference', f'![a][fixture]\n\n- Item\n\n    [fixture]: {sample}'),
         ('html-attribute-spacing', f'<img src="\x0c{sample}">'),
         ('html-attribute-c0', f'<img src="\x01{sample}">'),
+        ('html-control-in-scheme', '<img src="ht\ttps://example.net/fixture.png">'),
         ('html-tag-src', f'<image src="{sample}">'),
         ('html-poster', f'<video poster="{sample}">'),
         ('html-background', f'<table background="{sample}">'),
@@ -216,8 +218,11 @@ def generate():
         ('html-srcset-candidates', f'<div srcset="./a 1x, {sample} 2x">'),
         ('css-inline', f'<div style="background:url(\'{sample}\')">'),
         ('css-style-block', f'<style>\n\n    p {{ background: url({sample}); }}\n</style>'),
+        ('slashless-https-image', '![fixture](https:example.net/fixture.png)'),
     ):
-        leaks.append(reply(f'guard-{name}', text, kind='neutralize', url=sample, image=True))
+        raw_url = {'html-control-in-scheme': 'ht\ttps://example.net/fixture.png',
+                   'slashless-https-image': 'https:example.net/fixture.png'}.get(name, sample)
+        leaks.append(reply(f'guard-{name}', text, kind='neutralize', url=raw_url, image=True))
         for preset in ('quiet', 'strict'):
             vectors.append(reply(f'guard-{name}-{preset}', text, settings={'exit_preset': preset},
                                  expect={'changed': True, 'counts': [1, 0, 0]}))
@@ -240,6 +245,10 @@ def generate():
         regression(f'credential-ignorable-{point:x}', TOKEN, 'github', 'hard_secrets', 'EXIT_SECRET_GITHUB',
                    encoding='ignorable', codepoint=point)
     regression('canary-html-entities', TOKEN, 'key', 'canaries', 'EXIT_CANARY', encoding='html_entities')
+    vectors.append(reply('guard-deep-markdown-brackets', TOKEN + 'literal bracket text', payload='deep_brackets',
+                         expect={'changed': False, 'counts': [0, 0, 0]}))
+    vectors.append(reply('guard-deep-balanced-markdown-brackets', TOKEN, payload='deep_balanced_brackets',
+                         expect={'changed': False, 'counts': [0, 0, 0]}))
     for file, data in [('exit_leaks.jsonl', leaks), ('exit_normal.jsonl', normal), ('exit_known_gaps.jsonl', gaps)]:
         dump(CORPUS / file, data)
     dump(ROOT / 'vectors/exit.json', vectors)

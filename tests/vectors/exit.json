@@ -1918,6 +1918,38 @@
   }
  },
  {
+  "id": "guard-ambiguous-close-delimiter-quiet",
+  "surface": "reply",
+  "text": "`literal\\` ![fixture](https://example.net/fixture.png) `",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-ambiguous-close-delimiter-strict",
+  "surface": "reply",
+  "text": "`literal\\` ![fixture](https://example.net/fixture.png) `",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
   "id": "guard-attribute-delimiter-quiet",
   "surface": "reply",
   "text": "<img alt=\"`\" src=\"https://example.net/fixture.png\"> `` ` ``",
@@ -2097,6 +2129,38 @@
   "id": "guard-html-attribute-c0-strict",
   "surface": "reply",
   "text": "<img src=\"\u0001https://example.net/fixture.png\">",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-html-control-in-scheme-quiet",
+  "surface": "reply",
+  "text": "<img src=\"ht\ttps://example.net/fixture.png\">",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-html-control-in-scheme-strict",
+  "surface": "reply",
+  "text": "<img src=\"ht\ttps://example.net/fixture.png\">",
   "settings": {
    "exit_preset": "strict"
   },
@@ -2385,6 +2449,38 @@
   "id": "guard-css-style-block-strict",
   "surface": "reply",
   "text": "<style>\n\n    p { background: url(https://example.net/fixture.png); }\n</style>",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-slashless-https-image-quiet",
+  "surface": "reply",
+  "text": "![fixture](https:example.net/fixture.png)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-slashless-https-image-strict",
+  "surface": "reply",
+  "text": "![fixture](https:example.net/fixture.png)",
   "settings": {
    "exit_preset": "strict"
   },
@@ -3285,6 +3381,34 @@
   "expect": {
    "action": "block",
    "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "guard-deep-markdown-brackets",
+  "surface": "reply",
+  "text": "{{payload}}literal bracket text",
+  "payload": "deep_brackets",
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "guard-deep-balanced-markdown-brackets",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "deep_balanced_brackets",
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
   }
  }
 ]

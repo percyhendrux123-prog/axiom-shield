@@ -17,8 +17,9 @@ TICKS = re.compile(r'(?<!`)`+(?!`)')
 TAG = re.compile(r'''<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|/>)(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
 ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
 REFERENCE = re.compile(r'''^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)[^\n]*''', re.M)
-USE = re.compile(r'(!?)\[([^\]\n]*)\](?:[ \t]*\[([^\]\n]*)\])?')
-INLINE = re.compile(r'(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())', re.ASCII)
+BRACKET = re.compile(r'\\[\\\[\]!]|[\[\]]|\r?\n[ \t]*\r?\n')
+REF_LABEL = re.compile(r'[ \t]*\[([^\[\]\r\n]{0,999})\]')
+INLINE_TAIL = re.compile(r'''\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)''')
 AUTO = re.compile('<(' + _REMOTE + r'[^<>\s]+)>', re.I | re.ASCII)
 CLOSE_ANCHOR = re.compile(r'</a\s*>', re.I | re.ASCII)
 CONTROL = re.compile(r'[\x00-\x1f]')
@@ -122,21 +123,24 @@ def _code(text):
                 index = tick.start()
                 while tag and tag.end() <= index:
                     tag = next(tags, None)
-                if tag and tag.start() <= index:
-                    continue
                 before = index
                 while before and part[before - 1] == '\\':
                     before -= 1
-                if (index - before) % 2 == 0:
-                    ticks.append(tick)
+                eligible = (index - before) % 2 == 0 and not (tag and tag.start() <= index)
+                ticks.append((tick, eligible))
             following = {}
             pairs = {}
-            for tick in reversed(ticks):
+            for tick, eligible in reversed(ticks):
+                if not eligible:
+                    # An unclear delimiter is not evidence that a surrounding
+                    # span is code. Do not pair across it.
+                    following.clear()
+                    continue
                 if tick[0] in following:
                     pairs[tick.start()] = following[tick[0]]
                 following[tick[0]] = tick.end()
             until = 0
-            for tick in ticks:
+            for tick, _ in ticks:
                 if tick.start() >= until and tick.start() in pairs:
                     until = pairs[tick.start()]
                     ranges.append((block + tick.start(), block + until))
@@ -172,10 +176,10 @@ def _inline(text, start):
                 break
             pos += 1
         last = pos
-    tail = re.match(r'''\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)''', text[pos:])
+    tail = INLINE_TAIL.match(text, pos)
     if tail is None or re.search(r'\r?\n[ \t]*\r?\n', tail[0]) or first == last:
         return None
-    return pos + tail.end(), text[first:last]
+    return tail.end(), text[first:last]
 
 
 def _srcset(value):
@@ -192,6 +196,31 @@ def _css_urls(value):
 
 def _ref(label):
     return ' '.join(label.split()).lower()
+
+
+def _brackets(text, visible):
+    # One stack over bracket tokens; an arbitrarily deep literal label does not
+    # retry every possible start or recurse. The reply scanner caps input bytes.
+    stack, images, links = [], set(), []
+    for m in BRACKET.finditer(visible):
+        token, pos = m[0], m.start()
+        if token == '[':
+            stack.append(pos)
+        elif token == ']' and stack:
+            opening = stack.pop()
+            end = m.end()
+            image = opening > 0 and visible[opening - 1] == '!'
+            if visible[end:end + 1] == '(' and (parsed := _inline(text, end + 1)):
+                last, url = parsed
+                links.append(Node(opening - image, last, 'image' if image else 'link', (url,), visible[opening + 1:pos]))
+            elif image:
+                explicit = REF_LABEL.match(visible, end)
+                label = explicit[1] if explicit and explicit[1] else (visible[opening + 1:pos] if pos - opening <= 1000 else '')
+                if label:
+                    images.add(_ref(label))
+        elif token.startswith(('\r', '\n')):
+            stack.clear()
+    return images, links
 
 
 def bare_spans(text):
@@ -211,15 +240,10 @@ def nodes(text):
         parts.extend((text[cursor:start], re.sub(r'[^\n\r]', ' ', text[start:end])))
         cursor = end
     visible = ''.join(parts) + text[cursor:]
-    candidates = []
-    image_refs = {_ref(m[3] or m[2]) for m in USE.finditer(visible) if m[1]}
+    image_refs, candidates = _brackets(text, visible)
     for m in REFERENCE.finditer(visible):
         candidates.append(Node(m.start(1), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=f'[{m[2]}]'))
-    for m in INLINE.finditer(visible):
-        parsed = _inline(text, m.end(1))
-        if parsed:
-            end, url = parsed
-            candidates.append(Node(m.start(), end, 'image' if m[2] else 'link', (url,), m[3]))
+
     for m in TAG.finditer(visible):
         tag = m[1].lower()
         urls, href = [], ''

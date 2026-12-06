@@ -110,7 +110,7 @@ In your own terminal, run `axiom-shield canary init`, then `axiom-shield canary 
 | `alert_command` | `[]` | Optional owner argv, no shell. Receives one sanitized JSON line per policy block, with a five-second host timeout where supported. Default alert is the decision message and audit line. |
 | `canary_dir` | pin directory | Private directory for `canary.key` and `canaries.json`. Without the key, canary checks are off; secret checks still run. |
 
-Invalid exit config warns and falls back to `strict` / `hold` / `block`. View the private, redacted audit with `axiom-shield exit-log --last 20`. A local read or local workspace write can produce `seen` without blocking. The signature carve-out ignores matches containing `EXAMPLE`, `example`, `xxxxxxxx`, `dummy`, `test_` or `sk_test_`; it does not apply to planted canaries.
+Invalid exit config warns and falls back to `strict` / `hold` / `block`. View the redacted audit with `axiom-shield exit-log --last 20`. A local read or local workspace write can produce `seen` without blocking. Only exact documented examples and explicit provider test-mode prefixes are exempt from the applicable credential-signature rules. These exemptions never apply to planted canaries.
 
 ### Synthetic replay results
 
@@ -118,8 +118,8 @@ The tables below are **synthetic**, not real sessions or a guarantee of complete
 
 | Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | URL-only cases neutralized | Allowlisted cases unchanged | Known gaps caught |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| quiet | 280 | 154/154 | 70/70 | 61/61 | 46/46 | 10/10 | 0/12 |
-| strict | 280 | 154/154 | 70/70 | 61/61 | 46/46 | 10/10 | 0/12 |
+| quiet | 283 | 154/154 | 70/70 | 64/64 | 49/49 | 10/10 | 0/12 |
+| strict | 283 | 154/154 | 70/70 | 64/64 | 49/49 | 10/10 | 0/12 |
 
 | Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -131,6 +131,7 @@ The tables below are **synthetic**, not real sessions or a guarantee of complete
 - **Hermes:** use a host that exposes `hold_stream` to prevent live exposure. On older hosts Shield registers a final-reply rewrite and warns that it cannot protect streamed text. Earlier nonempty reply rewrites from other plugins win; held interim commentary is dropped. Tool-progress and reasoning displays are not replies. Safe-worker mode disables plugin hooks.
 - **Claude Code:** a mod outside Shield's chain can see raw text first. Rewritten thinking can be shown on screen; the stored, signed thinking block is outside M2's control. This build holds a bounded step rather than releasing each line or a 4,000-character buffer. If the runtime cannot provide the configured key losslessly, nonlocal tool calls block and the guarded step is withheld rather than silently disabling canary checks. `exit.log` uses the host's default file mode when Claude Code does not expose POSIX mode; its redacted audit rows then record `mode_unverified: true`. When a mode is available the writer requires 0600. Use a private pin directory and verify optional argv alert support on the installed build.
 - **Only inspected surfaces:** no network-layer interception, inspection of tool results, or coverage of a same-user process outside the agent. No guarantee for split calls, ROT13 or other ciphers, numbers spelled out, translation, images/screenshots, compression, encryption, or transferring a sensitive file by path. The synthetic known-gap set caught **0 of 12**. Quiet links can still carry short data in a plain path; bare links are neutralized by host and URL shape, not by guessing what an ordinary short path means.
+- **Rendering:** the reply scanner recognizes common Markdown, HTML and CSS URL forms, not a full browser parser. Ambiguous markup can be neutralized even if a renderer would treat it as code.
 
 ## Limits
 
