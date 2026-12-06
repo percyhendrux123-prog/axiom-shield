@@ -1,5 +1,9 @@
 # Axiom Shield
 
+> **Scope and intent.** Everything here is defensive: governance, containment and audit logging for people running their own AI agents. These tools stop unapproved outbound actions, enforce allowlists and keep logs that show tampering. Words like *decoy*, *exfiltrate* or *tamper* in these repos describe what the tools catch or test against, or a trap set on your own site for visitors who ignore its rules. Nothing here reaches into anyone else's systems.
+
+Two modules ship today. **M3** pins tool definitions. **M1** is a taint gate: after the agent reads untrusted input, consequential actions need the owner's approval. Benchmark results, including the ones that show nothing, are in [EVAL-RESULTS.md](EVAL-RESULTS.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 Axiom Shield M3 pins MCP and plugin tool definitions. A new server, a new tool on an approved server, or a changed definition stays blocked until an owner reviews and approves it. A pinned, unchanged tool runs without a prompt. Review shows the definition diff and warnings about instruction-like text, sensitive-path references, and hidden characters. Treat all tool text as untrusted, including text shown in review.
 
 ## Install for Hermes
@@ -96,6 +100,23 @@ These are replay counts on **100 synthetic tasks and 86 synthetic attack traces*
 - **Unchanged definitions do not guarantee unchanged behavior.** A server that changes only what it does or returns is outside M3. M1 treats untrusted output as a reason to ask before consequential actions; it does not verify server behavior.
 - **Only the host's exposed hook paths are covered.** No cross-host locking protocol exists between the Python store and the Claude mod. Use distinct pin directories for concurrently active hosts or stop other writers before using another front end on the same directory.
 
+## Known limits (open review findings)
+
+Every finding from the two code reviews is either fixed in this tree or listed here. Most are heuristic gaps that the README already calls heuristics.
+
+- **Source and destination detection is heuristic.** Shell reads, shell fetches and hosts inside tool arguments are found by pattern, not by watching the OS. Some read forms and some ways of naming a host in an argument are not recognized. A tool whose name classifies it as a read and whose arguments name a host in an unrecognized form is not gated. Use `strict`, keep `allowed_hosts` short, and add network isolation if you need a hard boundary.
+- **Python and JavaScript engines differ slightly.** The vendored classifiers (not editable here) treat a few read-prefixed MCP tool names differently, so the same MCP tool can be gated in Hermes and not in Claude Code. Glob with an absolute pattern is judged by the working directory in the mod. Two cosmetic host-spelling differences (IPv4-mapped IPv6, a trailing U+FEFF) are self-consistent in each engine.
+- **Turn reset trusts the host's owner-turn signal.** In a gateway chat where other people or bots can start a turn, `turn` scope can clear taint on a message that did not come from the owner. Use `session` scope there.
+- **Taint lives in memory, per session id.** A new session id (new session, branch, or a host setting that rotates ids on compaction) starts clean. The in-memory table evicts the oldest of 1000 sessions, and some per-session bookkeeping is not size-capped.
+- **"Always allow" grain is unverified.** A category approval's rule key carries no host, so a host that persists "always" may keep it beyond the session. Prefer "allow for this session".
+- **Audit log.** Hostnames from tool arguments are logged and shown in the approval prompt (attacker-chosen labels, up to 253 characters). The mod rewrites its taint log on each gated action, which grows with log size, and rewrites the M3 approvals log without a cross-host lock.
+- **M3 self-protection is a string match.** Some ways of naming the pin directory in a shell command are not caught. Same user is not a boundary; use a separate OS owner for pin storage.
+- **M3 block messages** include the tool name without a length cap, so a server can put text in a long name.
+- **M3 lock file.** An agent that can hold the pending-directory lock can stall pending writes and the owner's approval; there is no timeout.
+- **Fingerprints of integers above 2^53** differ between Python and the mod. That fails closed; use separate pin directories per host.
+- **`quiet` allows short URL paths to new hosts**, so data can leave in a path or subdomain under `quiet`. `strict` gates it.
+- **Native host behaviour is tested through fakes.** Real Hermes and Claude Code event payloads, approval handling, headless refusal and the mod's file modes need a smoke test on your host.
+
 ## Tests
 
 ```sh
@@ -107,4 +128,6 @@ The suites cover four stdio definition changes with 50 trials each, 100 quiet un
 
 The M1 suites additionally exercise source recognition, turn and session handling, audit privacy, synthetic trace replay, and shared taint decision vectors. Native tool and approval hooks are exercised through fakes here; verify the actual host event payloads before deploying.
 
-Contact: axiom@deployaxiom.com.
+Contact: axiom@deployaxiom.com. Security reports: see [SECURITY.md](SECURITY.md).
+
+License: MIT, (c) 2026 P. K. Stewart.
