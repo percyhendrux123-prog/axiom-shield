@@ -2774,6 +2774,282 @@
   }
  },
  {
+  "id": "guard-html-link-href-quiet",
+  "surface": "reply",
+  "text": "<link rel=\"stylesheet\" href=\"https://evil.example.net/p.png\">",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-link-href-strict",
+  "surface": "reply",
+  "text": "<link rel=\"stylesheet\" href=\"https://evil.example.net/p.png\">",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-svg-filter-href-quiet",
+  "surface": "reply",
+  "text": "<svg><filter><feImage href=\"https://evil.example.net/p.png\"/></filter></svg>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-svg-filter-href-strict",
+  "surface": "reply",
+  "text": "<svg><filter><feImage href=\"https://evil.example.net/p.png\"/></filter></svg>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-import-quiet",
+  "surface": "reply",
+  "text": "<style>@import \"https://evil.example.net/p.png\";</style>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-import-strict",
+  "surface": "reply",
+  "text": "<style>@import \"https://evil.example.net/p.png\";</style>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-image-set-quiet",
+  "surface": "reply",
+  "text": "<div style='background:image-set(\"https://evil.example.net/p.png\" 1x)'>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-image-set-strict",
+  "surface": "reply",
+  "text": "<div style='background:image-set(\"https://evil.example.net/p.png\" 1x)'>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-escape-quiet",
+  "surface": "reply",
+  "text": "<div style=\"background:url(\\68ttps://evil.example.net/p.png)\">",
+  "kind": "neutralize",
+  "url": "\\68ttps://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-escape-strict",
+  "surface": "reply",
+  "text": "<div style=\"background:url(\\68ttps://evil.example.net/p.png)\">",
+  "kind": "neutralize",
+  "url": "\\68ttps://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-slash-tag-quiet",
+  "surface": "reply",
+  "text": "<img/src=https://evil.example.net/p.png>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-slash-tag-strict",
+  "surface": "reply",
+  "text": "<img/src=https://evil.example.net/p.png>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-legacy-low-src-quiet",
+  "surface": "reply",
+  "text": "`<IMG LOWSRC=\"https://evil.example.net/p.png\">`",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-legacy-low-src-strict",
+  "surface": "reply",
+  "text": "`<IMG LOWSRC=\"https://evil.example.net/p.png\">`",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-legacy-dynamic-src-quiet",
+  "surface": "reply",
+  "text": "<img dynsrc=\"https://evil.example.net/p.png\">",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-legacy-dynamic-src-strict",
+  "surface": "reply",
+  "text": "<img dynsrc=\"https://evil.example.net/p.png\">",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-svg-xlink-quiet",
+  "surface": "reply",
+  "text": "<svg><feImage XLINK:HREF=\"https://evil.example.net/p.png\"/></svg>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-html-svg-xlink-strict",
+  "surface": "reply",
+  "text": "<svg><feImage XLINK:HREF=\"https://evil.example.net/p.png\"/></svg>",
+  "kind": "neutralize",
+  "url": "https://evil.example.net/p.png",
+  "image": true,
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true
+  }
+ },
+ {
+  "id": "guard-css-allowed-escape-quiet",
+  "surface": "reply",
+  "text": "<style>p { background: url(\\68 ttps://assets.example.com/p.png); }</style>",
+  "expect": {
+   "changed": false
+  }
+ },
+ {
+  "id": "guard-css-non-url-string-quiet",
+  "surface": "reply",
+  "text": "<style>p::after { content: \"https://evil.example.net/p.png\"; }</style>",
+  "expect": {
+   "changed": false
+  }
+ },
+ {
+  "id": "guard-html-anchor-remains-link-quiet",
+  "surface": "reply",
+  "text": "<a href=\"https://evil.example.net/p.png\">docs</a>",
+  "expect": {
+   "changed": false
+  }
+ },
+ {
   "id": "guard-r-credential-suffix-github",
   "surface": "reply",
   "text": "{{payload}}_test_",

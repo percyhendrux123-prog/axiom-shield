@@ -113,7 +113,6 @@ def reply_body(text, settings, store, *, _label_depth=0):
             hint = 'unknown host' if host == UNPARSED else host
             if node.reference:
                 replacement = f'{node.reference}: #removed-by-axiom-shield'
-
             elif node.kind == 'bare' or not node.label or _label_depth >= 8:
                 replacement = f'{hint} (link removed)'
             else:

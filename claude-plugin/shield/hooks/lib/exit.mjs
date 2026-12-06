@@ -381,15 +381,50 @@ const listingStart = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+/
 const rawStart = /^ {0,3}<(pre|style)(?=[\s/>])/i
 const rawEnd = { pre: /<\/pre\s*>/i, style: /<\/style\s*>/i }
 const bracket = /\\[\\\[\]!]|[\[\]]|\r?\n[ \t]*\r?\n/g
-
-const tagPattern = /<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|\/>)(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
+const tagPattern = /<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f />])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
 const attrPattern = /([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
 const reference = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*)\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]+>|[^\s]+)[^\n]*/gm
 
 const auto = /<((?:(?:https?|ftp|wss?):|[/\\]{2})[^<>\s]+)>/gi
-const cssUrl = /\burl\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^\s)]+))[ \t\r\n\f]*\)/gi
-const cssUrls = value => Array.from(value.matchAll(cssUrl), m => m[1] ?? m[2] ?? m[3])
-const imageAttrs = new Set(['src', 'poster', 'background', 'data'])
+const cssSpace = String.raw`[ \t\r\n\f]`
+// Escapes have one tokenization even when the surrounding quote is unclosed.
+const cssHex = '(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{1,5}(?![a-fA-F0-9]))'
+const cssEnd = String.raw`(?:\r\n|\r(?!\n)|[ \t\n\f]|(?!${cssSpace}))`
+const cssOther = String.raw`(?:\r\n|\r(?!\n)|[^a-fA-F0-9\r])`
+const cssEsc = String.raw`\\(?:${cssHex}${cssEnd}|${cssOther})`
+const cssString = String.raw`"(?:${cssEsc}|[^"\\\r\n\f])*"|'(?:${cssEsc}|[^'\\\r\n\f])*'`
+const cssName = `(?:${cssEsc}|[-_a-zA-Z0-9])+`
+const cssToken = new RegExp(String.raw`(?<skip>/\*[\s\S]*?(?:\*/|(?![\s\S]))|${cssSpace}+)|(?<string>${cssString})|(?<func>${cssName})\(|@(?<at>${cssName})|${cssName}|[\s\S]`, 'g')
+const cssArgument = new RegExp(String.raw`${cssSpace}*(?:(${cssString})|((?:${cssEsc}|[^ \t\r\n\f\\'"()])+))${cssSpace}*\)`, 'y')
+const cssDecode = new RegExp(String.raw`\\(?:(${cssHex})${cssEnd}|(${cssOther}))`, 'g')
+function cssUnescape(value) {
+  return value.replace(cssDecode, (_, digits, other) => {
+    if (!digits) return /^[\r\n\f]/.test(other) ? '' : other
+    const point = parseInt(digits, 16)
+    return point && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : '\ufffd'
+  })
+}
+function* cssUrls(value) {
+  const functions = []
+  let importing = false
+  for (const token of value.matchAll(cssToken)) {
+    const { skip, string, func, at } = token.groups
+    if (skip) continue
+    if (string && (importing || ['image-set', '-webkit-image-set'].includes(functions.at(-1)))) yield cssUnescape(string.slice(1, -1))
+    if (func) {
+      const name = cssUnescape(func).toLowerCase()
+      functions.push(name)
+      if (name === 'url') {
+        cssArgument.lastIndex = token.index + token[0].length
+        const arg = cssArgument.exec(value)
+        if (arg) yield cssUnescape(arg[1] ? arg[1].slice(1, -1) : arg[2])
+      }
+    } else if (token[0] === '(') functions.push('')
+    else if (token[0] === ')') functions.pop()
+    importing = Boolean(at && cssUnescape(at).toLowerCase() === 'import')
+  }
+}
+const imageAttrs = new Set(['src', 'poster', 'background', 'data', 'lowsrc', 'dynsrc'])
 const entityPattern = /&(?:#(?:[xX][0-9A-Fa-f]+|[0-9]+);?|[A-Za-z][A-Za-z0-9]{0,30};?)/g
 const c1References = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ'
 function entityValue(token) {
@@ -547,18 +582,20 @@ function* attributes(text, m) {
 function imageNodes(text) {
   // Images are deliberately independent of the Markdown code mask.
   const [candidates, hasReference] = text.includes('![') ? brackets(text, text, true) : [[], false]
+  let styleUntil = 0
   for (const m of text.matchAll(tagPattern)) {
     const tag = m[1].toLowerCase(), urls = [], tagEnd = m.index + m[0].length
     let end = tagEnd
     for (const [name, value] of attributes(text, m)) {
-      if (imageAttrs.has(name) || (['image', 'use'].includes(tag) && ['href', 'xlink:href'].includes(name))) urls.push(value)
+      if (imageAttrs.has(name) || (tag !== 'a' && ['href', 'xlink:href'].includes(name))) urls.push(value)
       else if (name === 'srcset') for (const entry of unescape(value).matchAll(/(?:^|,)\s*(data:[^\s,]*,[^\s,]*|[^\s,]+)[^,]*/gi)) urls.push(entry[1])
       else if (name === 'style') urls.push(...cssUrls(unescape(value)))
     }
-    if (tag === 'style') {
+    if (tag === 'style' && m.index >= styleUntil) {
       const close = rawEnd.style.exec(text.slice(tagEnd))
       urls.push(...cssUrls(text.slice(tagEnd, close ? tagEnd + close.index : text.length)))
       end = close ? tagEnd + close.index + close[0].length : text.length
+      styleUntil = end
     }
     if (urls.length) candidates.push(node(m.index, end, 'image', urls))
   }
@@ -690,7 +727,6 @@ export async function replyBody(text, settings, store, labelDepth = 0) {
       const hint = host === UNPARSED ? 'unknown host' : host
       let rewrite
       if (entry.ref) rewrite = `${entry.ref}: #removed-by-axiom-shield`
-
       else if (entry.kind === 'bare' || !entry.label || labelDepth >= 8) rewrite = `${hint} (link removed)`
       else {
         const nested = await replyBody(unescape(entry.label).replace(/<[^>]*>/g, ''), settings, store, labelDepth + 1)

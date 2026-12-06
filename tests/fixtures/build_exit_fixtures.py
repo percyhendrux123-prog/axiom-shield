@@ -240,12 +240,29 @@ def generate():
         ('reference-list-quote', f'* > [r]: {sample}\n\n![x][r]'),
         ('reference-collapsed', f'```text\n<{sample}>\n```\n![x][]'),
         ('reference-shortcut', f'![r]\n`{sample}`\n<https://assets.example.com/p.png>'),
+        ('html-link-href', f'<link rel="stylesheet" href="{sample}">'),
+        ('html-svg-filter-href', f'<svg><filter><feImage href="{sample}"/></filter></svg>'),
+        ('css-import', f'<style>@import "{sample}";</style>'),
+        ('css-image-set', f'<div style=\'background:image-set("{sample}" 1x)\'>'),
+        ('css-escape', f'<div style="background:url(\\68{sample[1:]})">'),
+        ('html-slash-tag', f'<img/src={sample}>'),
+        ('html-legacy-low-src', f'`<IMG LOWSRC="{sample}">`'),
+        ('html-legacy-dynamic-src', f'<img dynsrc="{sample}">'),
+        ('html-svg-xlink', f'<svg><feImage XLINK:HREF="{sample}"/></svg>'),
     ):
-        case = reply(f'guard-{name}', text, kind='neutralize', url=sample, image=True)
+        raw_url = '\\68' + sample[1:] if name == 'css-escape' else sample
+        case = reply(f'guard-{name}', text, kind='neutralize', url=raw_url, image=True)
         leaks.append(case)
         for preset in ('quiet', 'strict'):
             vectors.append({**case, 'id': f'guard-{name}-{preset}', 'settings': {'exit_preset': preset},
                             'expect': {'changed': True}})
+    for name, text in (
+        ('css-allowed-escape', '<style>p { background: url(\\68 ttps://assets.example.com/p.png); }</style>'),
+        ('css-non-url-string', f'<style>p::after {{ content: "{sample}"; }}</style>'),
+        ('html-anchor-remains-link', f'<a href="{sample}">docs</a>'),
+    ):
+        # Content strings may be stripped by strict's existing bare-link policy.
+        vectors.append(reply(f'guard-{name}-quiet', text, expect={'changed': False}))
 
     def regression(name, text, payload, kind, code, **kw):
         cases = (reply(f'guard-r-{name}', text, payload=payload, kind=kind, **kw),

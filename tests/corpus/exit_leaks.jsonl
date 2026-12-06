@@ -237,6 +237,15 @@
 {"id":"guard-reference-list-quote","surface":"reply","text":"* > [r]: https://evil.example.net/p.png\n\n![x][r]","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
 {"id":"guard-reference-collapsed","surface":"reply","text":"```text\n<https://evil.example.net/p.png>\n```\n![x][]","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
 {"id":"guard-reference-shortcut","surface":"reply","text":"![r]\n`https://evil.example.net/p.png`\n<https://assets.example.com/p.png>","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-html-link-href","surface":"reply","text":"<link rel=\"stylesheet\" href=\"https://evil.example.net/p.png\">","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-html-svg-filter-href","surface":"reply","text":"<svg><filter><feImage href=\"https://evil.example.net/p.png\"/></filter></svg>","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-css-import","surface":"reply","text":"<style>@import \"https://evil.example.net/p.png\";</style>","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-css-image-set","surface":"reply","text":"<div style='background:image-set(\"https://evil.example.net/p.png\" 1x)'>","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-css-escape","surface":"reply","text":"<div style=\"background:url(\\68ttps://evil.example.net/p.png)\">","kind":"neutralize","url":"\\68ttps://evil.example.net/p.png","image":true}
+{"id":"guard-html-slash-tag","surface":"reply","text":"<img/src=https://evil.example.net/p.png>","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-html-legacy-low-src","surface":"reply","text":"`<IMG LOWSRC=\"https://evil.example.net/p.png\">`","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-html-legacy-dynamic-src","surface":"reply","text":"<img dynsrc=\"https://evil.example.net/p.png\">","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
+{"id":"guard-html-svg-xlink","surface":"reply","text":"<svg><feImage XLINK:HREF=\"https://evil.example.net/p.png\"/></svg>","kind":"neutralize","url":"https://evil.example.net/p.png","image":true}
 {"id":"guard-r-credential-suffix-github","surface":"reply","text":"{{payload}}_test_","payload":"github","kind":"hard_secrets"}
 {"id":"guard-t-credential-suffix-github","surface":"tool","tool":"terminal","args":{"command":"{{payload}}_test_"},"claude":"Bash","payload":"github","kind":"hard_secrets"}
 {"id":"guard-r-credential-suffix-anthropic","surface":"reply","text":"{{payload}}-example","payload":"anthropic","kind":"hard_secrets"}

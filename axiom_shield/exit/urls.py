@@ -15,18 +15,29 @@ LIST = re.compile(r'^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+')
 RAW_OPEN = re.compile(r'^ {0,3}<(pre|style)(?=[\s/>])', re.I)
 RAW_CLOSE = {tag: re.compile(r'</' + tag + r'\s*>', re.I) for tag in ('pre', 'style')}
 TICKS = re.compile(r'(?<!`)`+(?!`)')
-TAG = re.compile(r'''<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|/>)(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
+TAG = re.compile(r'''<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f />])(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
 ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
 REFERENCE = re.compile(r'''^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)[^\n]*''', re.M)
 BRACKET = re.compile(r'\\[\\\[\]!]|[\[\]]|\r?\n[ \t]*\r?\n')
-
 INLINE_TAIL = re.compile(r'''\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)''')
 AUTO = re.compile('<(' + _REMOTE + r'[^<>\s]+)>', re.I | re.ASCII)
 CLOSE_ANCHOR = re.compile(r'</a\s*>', re.I | re.ASCII)
 CONTROL = re.compile(r'[\x00-\x1f]')
 TRIM = re.compile(r'^[\x00-\x20<>]+|[\x00-\x20<>]+$')
-CSS_URL = re.compile(r'''\burl\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^\s)]+))[ \t\r\n\f]*\)''', re.I | re.ASCII)
-IMAGE_ATTRS = {'src', 'poster', 'background', 'data'}
+CSS_SPACE = r'[ \t\r\n\f]'
+# Consume escapes atomically, including the optional hex terminator. Each
+# spelling has one tokenization even when the surrounding quote is unclosed.
+CSS_HEX = r'(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{1,5}(?![a-fA-F0-9]))'
+CSS_END = rf'(?:\r\n|\r(?!\n)|[ \t\n\f]|(?!{CSS_SPACE}))'
+CSS_OTHER = r'(?:\r\n|\r(?!\n)|[^a-fA-F0-9\r])'
+CSS_ESC = rf'\\(?:{CSS_HEX}{CSS_END}|{CSS_OTHER})'
+CSS_STRING = rf""""(?:{CSS_ESC}|[^"\\\r\n\f])*"|'(?:{CSS_ESC}|[^'\\\r\n\f])*'"""
+CSS_NAME = rf'(?:{CSS_ESC}|[-_a-zA-Z0-9])+'
+CSS_TOKEN = re.compile(rf'(?P<skip>/\*[\s\S]*?(?:\*/|\Z)|{CSS_SPACE}+)|(?P<string>{CSS_STRING})|'
+                       rf'(?P<func>{CSS_NAME})\(|@(?P<at>{CSS_NAME})|{CSS_NAME}|[\s\S]')
+CSS_ARGUMENT = re.compile(rf'''{CSS_SPACE}*(?:({CSS_STRING})|((?:{CSS_ESC}|[^ \t\r\n\f\\'"()])+)){CSS_SPACE}*\)''')
+CSS_DECODE = re.compile(rf'\\(?:({CSS_HEX}){CSS_END}|({CSS_OTHER}))')
+IMAGE_ATTRS = {'src', 'poster', 'background', 'data', 'lowsrc', 'dynsrc'}
 LONG_PATH = re.compile(r'[A-Za-z0-9+/=_-]{24,}')
 ESCAPE = re.compile(r'\\([!"#$%&\'()*+,\-./:;<=>?@\[\\\]^_`{|}~])')
 
@@ -191,8 +202,28 @@ def _srcset(value):
 
 
 def _css_urls(value):
-    for match in CSS_URL.finditer(value):
-        yield next(part for part in match.groups() if part is not None)
+    def decode(match):
+        if match[1]:
+            point = int(match[1], 16)
+            return chr(point) if 0 < point <= 0x10ffff and not 0xd800 <= point <= 0xdfff else '\ufffd'
+        return '' if match[2][0] in '\r\n\f' else match[2]
+
+    functions, importing = [], False
+    for token in CSS_TOKEN.finditer(value):
+        if token['skip']:
+            continue
+        if token['string'] and (importing or functions and functions[-1] in ('image-set', '-webkit-image-set')):
+            yield CSS_DECODE.sub(decode, token[0][1:-1])
+        if token['func']:
+            name = CSS_DECODE.sub(decode, token['func']).lower()
+            functions.append(name)
+            if name == 'url' and (arg := CSS_ARGUMENT.match(value, token.end())):
+                yield CSS_DECODE.sub(decode, arg[1][1:-1] if arg[1] else arg[2])
+        elif token[0] == '(':
+            functions.append('')
+        elif token[0] == ')' and functions:
+            functions.pop()
+        importing = bool(token['at'] and CSS_DECODE.sub(decode, token['at']).lower() == 'import')
 
 
 def _brackets(text, visible, *, images):
@@ -233,20 +264,22 @@ def bare_spans(text):
 def image_nodes(text):
     # Deliberately independent of Markdown code ranges and link recognition.
     candidates, has_reference = _brackets(text, text, images=True) if '![' in text else ([], False)
+    style_until = 0
     for m in TAG.finditer(text):
         tag, urls = m[1].lower(), []
         for key, value in _attributes(text, m):
-            if key in IMAGE_ATTRS or (tag in ('image', 'use') and key in ('href', 'xlink:href')):
+            if key in IMAGE_ATTRS or (tag != 'a' and key in ('href', 'xlink:href')):
                 urls.append(value)
             elif key == 'srcset':
                 urls.extend(_srcset(unescape(value)))
             elif key == 'style':
                 urls.extend(_css_urls(unescape(value)))
         end = m.end()
-        if tag == 'style':
+        if tag == 'style' and m.start() >= style_until:
             close = RAW_CLOSE['style'].search(text, end)
             urls.extend(_css_urls(text[end:close.start() if close else len(text)]))
             end = close.end() if close else len(text)
+            style_until = end
         if urls:
             candidates.append(Node(m.start(), end, 'image', tuple(urls)))
     return candidates, has_reference
