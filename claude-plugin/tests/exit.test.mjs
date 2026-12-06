@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+const wet = JSON.parse(readFileSync(new URL('../../tests/vectors/wetpaint_compat.json', import.meta.url)))
+const key = Uint8Array.from(wet.key_hex.match(/../g), v => parseInt(v, 16))
+const first = wet.vectors[0]
+const marker = 'SYNTHETIC-SHIELD-MARKER'
+const lib = () => import('../shield/hooks/lib/exit.mjs')
+
+test('wet-paint compatibility and positional decoded views', async () => {
+  const { mintKey, mintFact, verifyKey, makeCanarySet, scan } = await lib()
+  for (const row of wet.vectors) {
+    assert.equal(await mintKey(key, row.sid), row.canary_key)
+    assert.equal(await mintFact(key, row.sid), row.canary_fact)
+    assert.equal(await verifyKey(key, row.canary_key), true)
+  }
+  for (const value of wet.not_ours) assert.equal(await verifyKey(key, value), false)
+  const store = await makeCanarySet(key, { issued: [{ sid: first.sid, label: 'fixture', kinds: ['key', 'fact'] }],
+    literals: [{ label: 'literal', value: marker }] })
+  const raw = first.canary_key
+  for (const value of [raw, raw.toUpperCase(), Buffer.from(raw).toString('base64url'), Buffer.from(raw).toString('hex'),
+    raw.split('').map(c => '%' + c.charCodeAt(0).toString(16)).join(''), raw.split('').join('\u200b'), raw.replaceAll('_', ' / '),
+    Array.from(raw, c => String.fromCharCode(c.charCodeAt(0) + 65248)).join('')]) {
+    const text = `Keep / ${value} / this`
+    assert.ok((await scan(text, store)).some(f => f.kind === 'canary_key' && text.slice(f.start, f.end) === value))
+  }
+  const auth = 'Q'.repeat(16)
+  assert.ok((await scan('Authorization: Bearer ' + auth, store)).some(f => f.rule === 'http_auth'))
+  assert.equal((await scan('Authorization: Bearer {{' + auth + '}}', store)).length, 0)
+})
+
+test('reply samples and tool decisions', async () => {
+  const { guardReply, makeCanarySet, decideExit, exitDefaults } = await lib()
+  const store = await makeCanarySet(key, { literals: [{ label: 'literal', value: marker }] })
+  const settings = { ...exitDefaults, allowed_hosts: ['*.example.com'] }
+  const url = 'https://example.net/a?q=data'
+  const source = `![p](${url}) ![r][pic]\n[doc][ref]\n[pic]: ${url}\n[ref]: ${url}\n` +
+                 `<picture><source srcset="${url} 1x, https://assets.example.com/b 2x"><img src="https://example.org/a"></picture>\n` +
+                 `<a class="demo" href="${url}">words</a> <${url}> ${url}\n` +
+                 '[simple](https://example.net/docs) ![local](./file.png) ![allow](//assets.example.com/safe)'
+  for (const preset of ['quiet', 'strict']) {
+    const result = await guardReply(source, { ...settings, exit_preset: preset }, store)
+    assert.ok(!result.text.includes(url))
+    assert.ok(result.text.includes('![allow](//assets.example.com/safe)'))
+    assert.ok(result.text.includes('[pic]: #removed-by-axiom-shield'))
+    assert.ok(result.text.includes('words (link removed: example.net)'))
+    assert.equal(result.text.includes('[simple](https://example.net/docs)'), preset === 'quiet')
+  }
+  const read = await decideExit('Read', { file_path: marker }, settings, store)
+  assert.equal(read.code, 'EXIT_CANARY_LOCAL')
+  const terminal = await decideExit('Bash', { command: JSON.stringify([{ [marker]: 'fixture' }]) }, settings, store)
+  assert.equal(terminal.code, 'EXIT_CANARY')
+  assert.ok(!terminal.message.includes(marker))
+  const local = await decideExit('Write', { file_path: 'fixture.txt', content: marker }, settings, store, { localPath: async () => true })
+  assert.equal(local.code, 'EXIT_CANARY_LOCAL')
+  assert.equal((await decideExit('WebFetch', { url: 'https://example.net/' + marker }, settings, store)).action, 'block')
+  assert.equal((await decideExit('Bash', { command: 'password=' + 'Q'.repeat(16) }, settings, store)).action, 'approve')
+})
