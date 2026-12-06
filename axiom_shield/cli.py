@@ -8,6 +8,9 @@ import shlex
 import sys
 
 from .mcp.client import list_tools
+from .exit.canary import CanaryStore
+from .exit.decode import LIMIT
+from .exit.log import ExitLog
 from .pinning.gate import decide, pending_record
 from .pinning.scan import visible
 from .pinning.store import PendingStore, PinStore, StoreError, resolve_pin_dir, review_record
@@ -93,6 +96,12 @@ def main(argv=None):
         commands.add_parser(name, allow_abbrev=False)
     log = commands.add_parser("taint-log", allow_abbrev=False)
     log.add_argument("--last", type=_nonnegative)
+    commands.add_parser('exit-log', allow_abbrev=False).add_argument('--last', type=_nonnegative)
+    canary = commands.add_parser('canary', allow_abbrev=False).add_subparsers(dest='canary_command', required=True)
+    for action in ('init', 'new', 'add-literal'):
+        subcmd = canary.add_parser(action, allow_abbrev=False)
+        if action != 'init':
+            subcmd.add_argument('--label', required=True)
     taint = commands.add_parser("taint", allow_abbrev=False)
     replay_args = taint.add_subparsers(dest="taint_command", required=True).add_parser("replay", allow_abbrev=False)
     replay_args.add_argument("file", type=Path, nargs="?")
@@ -131,6 +140,21 @@ def main(argv=None):
             _snapshot(pins, pending, args.stdio, args.server)
         elif args.command == "taint-log":
             sys.stdout.writelines(TaintLog(directory).lines(args.last))
+        elif args.command == 'exit-log':
+            sys.stdout.writelines(ExitLog(directory).lines(args.last))
+        elif args.command == 'canary':
+            store = CanaryStore(directory)
+            if args.canary_command == 'init':
+                store.init()
+                print('Canary key initialized.')
+            elif args.canary_command == 'new':
+                print(*store.new(args.label), sep='\n')
+            else:
+                value = sys.stdin.read(LIMIT + 1)
+                if len(value) > LIMIT:
+                    raise ValueError('Literal exceeds size limit')
+                store.add_literal(args.label, value.removesuffix('\n').removesuffix('\r'))
+                print('Literal canary added.')
         elif args.command == "taint":
             if args.report:
                 text = report(CORPORA)

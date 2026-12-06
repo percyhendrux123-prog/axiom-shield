@@ -1,10 +1,10 @@
 name: axiom-shield
-version: "0.2.0"
-description: "Pin tool definitions and ask before consequential actions after untrusted reads."
+version: "0.3.0"
+description: "Pin tool definitions, gate untrusted reads, and guard replies and tool arguments."
 author: Deploy Axiom
 license: MIT
 api_version: 1
-provides_hooks: [pre_tool_call, post_tool_call, pre_llm_call, on_session_start]
+provides_hooks: [pre_tool_call, post_tool_call, pre_llm_call, on_session_start, transform_llm_output]
 
 config_schema:
   pin_dir:
@@ -25,7 +25,7 @@ config_schema:
     description: "Read-only tools allowed to mention the pin directory."
   modules:
     type: list
-    default: [pinning, taint]
+    default: [pinning, taint, exit]
     description: "Shield modules to enable."
   preset:
     type: str
@@ -59,3 +59,27 @@ config_schema:
     type: list
     default: []
     description: "Additional taint-source tool name globs."
+  exit_preset:
+    type: str
+    default: quiet
+    description: "quiet preserves plain short links; strict removes all non-allowlisted remote links."
+  reply_guard:
+    type: str
+    default: hold
+    description: "hold delays reply delivery; after rewrites after streaming; off disables reply rewriting."
+  allowed_hosts_file:
+    type: str
+    default: ""
+    description: "Optional allow.txt of exact host names and # comments."
+  secret_policy:
+    type: str
+    default: block
+    description: "block, or ask for approval for hard secret signatures (canaries still block)."
+  alert_command:
+    type: list
+    default: []
+    description: "Optional owner argv; receives one sanitized JSON line on stdin after a block."
+  canary_dir:
+    type: str
+    default: ""
+    description: "Override the directory for canary.key and canaries.json (otherwise the pin directory)."

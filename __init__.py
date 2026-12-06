@@ -1,11 +1,14 @@
 """Hermes plugin entry."""
 import logging
+from inspect import Parameter, signature
 
 
 def register(ctx):
     from .axiom_shield.hermes.hook import DEFAULTS, ShieldHooks
     from .axiom_shield.hermes.taint_hook import TaintHooks
     from .axiom_shield.taint.gate import Settings
+    from .axiom_shield.exit.gate import MODULES, ExitSettings
+    from .axiom_shield.hermes.exit_hook import ExitHooks
 
     try:
         config = {key: ctx.get_config(key, default=value) for key, value in DEFAULTS.items()}
@@ -14,12 +17,33 @@ def register(ctx):
     else:
         hook = ShieldHooks(config)
     try:
-        settings = Settings.load({key: ctx.get_config(key, default=value) for key, value in Settings.defaults().items()})
+        values = {key: ctx.get_config(key, default=list(MODULES) if key == 'modules' else value)
+                  for key, value in Settings.defaults().items()}
+        modules = values['modules']
+        if not isinstance(modules, (tuple, list)) or any(name not in MODULES for name in modules):
+            raise ValueError('Invalid module')
+        settings = Settings.load({**values, 'modules': [name for name in modules if name != 'exit']})
     except Exception:
-        logging.getLogger(__name__).warning("Axiom Shield: invalid taint configuration; using strict/session.")
+        logging.getLogger(__name__).warning("Axiom Shield: invalid shared configuration; using strict/session and strict/hold/block.")
         settings = Settings(taint_scope="session")
+        modules = MODULES
+        exit_settings = ExitSettings(exit_preset='strict')
+    else:
+        exit_settings = None
+        if 'exit' in modules:
+            values = {}
+            try:
+                values = {key: ctx.get_config(key, default=value) for key, value in ExitSettings.defaults().items()}
+                exit_settings = ExitSettings.load(values, allowed_hosts=settings.allowed_hosts,
+                                                  workspace_roots=settings.workspace_roots)
+            except Exception:
+                logging.getLogger(__name__).warning('Axiom Shield: invalid exit configuration; using strict/hold/block.')
+                source = values.get('canary_dir', '')
+                exit_settings = ExitSettings(exit_preset='strict', canary_dir=source if isinstance(source, str) and '\0' not in source else '',
+                                             allowed_hosts=settings.allowed_hosts, workspace_roots=settings.workspace_roots)
 
-    pinning = "pinning" in settings.modules
+    pinning = "pinning" in modules
+    exit_guard = ExitHooks(exit_settings, hook._directory, hook.adapter.is_builtin) if exit_settings else None
     taint = (TaintHooks(settings, hook.config["pin_dir"], provenance=lambda name: hook.adapter.classify(
         name, core_toolsets=hook.config["core_toolsets"]), native_kanban=lambda: hook.adapter.is_builtin("kanban_show"))
         if "taint" in settings.modules else None)
@@ -36,6 +60,10 @@ def register(ctx):
                     return {"action": "block", "message": "Axiom Shield blocked access to its pin store or approval command."}
             except Exception:
                 return {"action": "block", "message": "Axiom Shield could not verify its pin directory."}
+        if exit_guard:
+            directive = exit_guard.pre_tool_call(tool_name, args, **kw)
+            if directive is not None:
+                return directive
         return taint.pre_tool_call(tool_name, args, **kw) if taint else None
 
     def start(**kw):
@@ -49,3 +77,12 @@ def register(ctx):
     if taint:
         ctx.register_hook("post_tool_call", taint.post_tool_call)
         ctx.register_hook("pre_llm_call", taint.pre_llm_call)
+    if exit_guard and exit_settings.reply_guard != 'off':
+        if exit_settings.reply_guard == 'after':
+            ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output)
+        else:
+            params = signature(ctx.register_hook).parameters
+            if 'hold_stream' in params or any(p.kind == Parameter.VAR_KEYWORD for p in params.values()):
+                ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output, hold_stream=True)
+            else:
+                logging.getLogger(__name__).info('Axiom Shield: this Hermes host does not expose hold_stream; cannot protect live reply delivery.')

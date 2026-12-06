@@ -1,0 +1,119 @@
+from contextlib import redirect_stderr, redirect_stdout
+from concurrent.futures import ThreadPoolExecutor
+import io
+import json
+import sys
+import unittest
+from unittest.mock import patch
+
+import test_taint_hermes as m1
+from test_exit_scan import MARKER
+
+
+class ExitHookTests(unittest.TestCase):
+    setUp = m1.TaintHookTests.setUp
+    pre = m1.TaintHookTests.pre
+
+    def host(self, **config):
+        # Borrow the M1 harness without registering a pre-M2 host API.
+        self.hold = {}
+        hold = self.hold
+
+        class Host(m1.FakeHost):
+            def register_hook(self, key, hook, *, hold_stream=False):
+                super().register_hook(key, hook)
+                hold[key] = hold_stream
+
+        with patch.object(m1, 'FakeHost', Host):
+            return m1.TaintHookTests.host(self, **config)
+
+    def seed(self, path=None):
+        from axiom_shield.exit.canary import CanaryStore
+        store = CanaryStore(path or self.pins)
+        store.init()
+        store.add_literal('fixture', MARKER)
+        return store
+
+    def test_exit_hooks_end_to_end(self):
+        self.seed()
+        hooks = self.host()
+        self.assertTrue(self.hold['transform_llm_output'])
+        self.assertFalse(self.hold['pre_tool_call'])
+        self.pre(hooks, 'web_search', {'query': 'untrusted synthetic example'})
+        self.assertEqual(self.pre(hooks, 'terminal', {'command': MARKER})['action'], 'block')
+        self.assertIsNone(self.pre(hooks, 'write_file', {'path': 'fixture.txt', 'content': MARKER}))
+        self.assertEqual(self.pre(hooks, 'terminal', {'command': 'ls'})['action'], 'approve')
+        render = hooks['transform_llm_output']
+        self.assertIsNone(render('ordinary text', 'fixture', 'synthetic', 'demo'))
+        self.assertNotIn(MARKER, render(MARKER, 'fixture', 'synthetic', 'demo'))
+        with self.assertRaises(ValueError):
+            render('é' * (2**19 + 1), 'fixture', 'synthetic', 'demo')
+        raw = (self.pins / 'exit.log').read_text()
+        self.assertNotIn(MARKER, raw + (self.pins / 'taint.log').read_text())
+        self.assertEqual([json.loads(line)['outcome'] for line in raw.splitlines()], ['blocked', 'seen', 'rewritten'])
+        self.assertEqual((self.pins / 'exit.log').stat().st_mode & 0o777, 0o600)
+        self.assertIsNone(self.host(reply_guard='off').get('transform_llm_output'))
+        self.host(reply_guard='after')
+        self.assertFalse(self.hold['transform_llm_output'])
+
+    def test_pinning_precedes_exit_and_tool_guard_is_independent(self):
+        self.seed()
+        hooks = self.host()
+        self.assertIn('server not yet approved', self.pre(hooks, 'mcp__fixture__read', {'data': MARKER})['message'])
+        self.assertFalse((self.pins / 'exit.log').exists())
+        hooks = self.host(modules=['exit'])
+        self.assertEqual(self.pre(hooks, 'terminal', {'command': MARKER})['action'], 'block')
+        self.assertIsNone(self.pre(hooks, 'terminal', {'command': 'ls'}))
+        for leaf in ('canary.key', 'canaries.json'):
+            for tool in ('read_file', 'search_files', 'terminal'):
+                self.assertEqual(self.pre(hooks, tool, {'path': str(self.pins / leaf)})['action'], 'block')
+        store = self.seed(self.workspace / 'owner')
+        hooks = self.host(modules=['exit'], canary_dir=str(store.path.parent))
+        self.assertEqual(self.pre(hooks, 'read_file', {'path': 'owner/canaries.json'})['action'], 'block')
+        self.assertEqual(self.pre(hooks, 'terminal', {'command': 'axiom-shield canary new --label sample'})['action'], 'block')
+        alias = self.workspace / 'alias.txt'
+        alias.symlink_to(store.key_path)
+        self.assertEqual(self.pre(hooks, 'read_file', {'path': 'alias.txt'})['action'], 'block')
+
+    def test_owner_cli_and_concurrent_log(self):
+        from axiom_shield.cli import main
+        from axiom_shield.exit.canary import CanaryStore
+        from axiom_shield.exit.log import ExitLog
+        prefix = ['--pin-dir', str(self.pins)]
+        out = io.StringIO()
+        with redirect_stdout(out), patch('sys.stdin', io.StringIO(MARKER + '\n')):
+            self.assertEqual(main(prefix + ['canary', 'init']), 0)
+            self.assertEqual(main(prefix + ['canary', 'new', '--label', 'fixture']), 0)
+            self.assertEqual(main(prefix + ['canary', 'add-literal', '--label', 'other']), 0)
+        emitted = out.getvalue().splitlines()
+        self.assertEqual(sum(line.startswith('rpk_live_') for line in emitted), 1)
+        self.assertEqual(sum('archive lists' in line for line in emitted), 1)
+        self.assertNotIn(MARKER, out.getvalue())
+        self.assertEqual(CanaryStore(self.pins).load().literals, (('other', MARKER),))
+        with redirect_stderr(io.StringIO()), patch('sys.stdin', io.StringIO('short')):
+            self.assertEqual(main(prefix + ['canary', 'add-literal', '--label', 'other']), 1)
+        log = ExitLog(self.pins)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(lambda n: log.append({'fixture': n}), range(40)))
+        self.assertEqual({json.loads(line)['fixture'] for line in log.lines()}, set(range(40)))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(prefix + ['exit-log', '--last', '2']), 0)
+        self.assertEqual(len(out.getvalue().splitlines()), 2)
+
+    def test_alert_is_sanitized_and_does_not_wait_for_command(self):
+        from axiom_shield.exit.log import ExitLog
+        self.seed()
+        output = self.workspace / 'alert.json'
+        hooks = self.host(modules=['exit'], alert_command=[sys.executable, '-c',
+                         'import sys; from pathlib import Path; Path(sys.argv[1]).write_text(sys.stdin.read())', str(output)])
+        log_class = f'{self.module.__name__}.axiom_shield.exit.log'
+        alert = __import__(log_class, fromlist=['ALERT_THREADS'])
+        self.assertEqual(self.pre(hooks, 'terminal', {'command': MARKER})['action'], 'block')
+        with alert.ALERT_LOCK:
+            pending = list(alert.ALERT_THREADS)
+        for thread in pending:
+            thread.join(6)
+        self.assertEqual(json.loads(output.read_text())['code'], 'EXIT_CANARY')
+        self.assertNotIn(MARKER, output.read_text())
+        self.assertTrue(ExitLog(self.pins).lines())
