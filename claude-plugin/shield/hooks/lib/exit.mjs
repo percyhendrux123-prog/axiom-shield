@@ -140,9 +140,22 @@ export function views(text, jsonViews = true) {
 
 const sidPattern = /^[0-9a-f]{12}$/
 const towns = ['Larkmoor', 'Fenwick Bay', 'Oxhollow', 'Brindle Point']
-const macKey = key => crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+// HMAC-SHA256 (RFC 2104) over crypto.subtle.digest: the Claude Code Mods
+// environment exposes digest but not importKey/sign.
+const BLOCK = 64
+async function macKey(key) {
+  let k = new Uint8Array(key)
+  if (k.length > BLOCK) k = new Uint8Array(await crypto.subtle.digest('SHA-256', k))
+  const inner = new Uint8Array(BLOCK), outer = new Uint8Array(BLOCK)
+  for (let i = 0; i < BLOCK; i++) { const b = k[i] ?? 0; inner[i] = b ^ 0x36; outer[i] = b ^ 0x5c }
+  return { inner, outer }
+}
+const concat = (a, b) => { const out = new Uint8Array(a.length + b.length); out.set(a); out.set(b, a.length); return out }
 const hex = data => Array.from(new Uint8Array(data), b => b.toString(16).padStart(2, '0')).join('')
-const mac = async (key, value) => hex(await crypto.subtle.sign('HMAC', key, bytes(value)))
+const mac = async (key, value) => {
+  const innerHash = new Uint8Array(await crypto.subtle.digest('SHA-256', concat(key.inner, bytes(value))))
+  return hex(await crypto.subtle.digest('SHA-256', concat(key.outer, innerHash)))
+}
 async function keyFrom(imported, sid) {
   if (!sidPattern.test(sid)) throw new Error('Invalid canary sid')
   return 'rpk_live_' + sid + (await mac(imported, 'key|' + sid)).slice(0, 20)
