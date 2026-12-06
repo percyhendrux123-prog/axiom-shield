@@ -65,8 +65,8 @@ test('mod observes the web result, asks a person for Bash, and logs audit and ou
   assert.match(decision.reason, /web via WebFetch/)
   const denied = { decision: 'deny', reason: 'existing' }
   const ask = { decision: 'ask', reason: 'existing' }
-  assert.equal(await f.check(event, denied), denied)
-  assert.equal(await f.check(event, ask), ask)
+  assert.equal(await f.check({ ...event, toolCallId: 'already-denied' }, denied), denied)
+  assert.equal(await f.check({ ...event, toolCallId: 'already-asked' }, ask), ask)
   await f.call(event, { deny: 'fixture' })
   const raw = f.files.get(logPath)
   assert.ok(!raw.includes(secret))
@@ -91,6 +91,48 @@ test('scope session, isolation, and a source in flight before a parallel check',
   await f.turn({ sessionId: 'fixture', turnId: '2' })
   assert.equal((await f.check(bash)).decision, 'ask')
   assert.equal((await f.check({ ...bash, sessionId: 'other' })).decision, 'allow')
+})
+
+test('source seen at permission check, and a clean check cannot authorize later tainted dispatch', async () => {
+  const f = fixture()
+  const shell = { ...bash, toolCallId: 'shell-prechecked' }
+  const source = { ...web, toolCallId: 'web-prechecked' }
+  assert.equal((await f.check(shell)).decision, 'allow')
+  assert.equal((await f.check(source)).decision, 'allow')
+  assert.equal((await f.check({ ...shell, toolCallId: 'shell-after-source' })).decision, 'ask')
+  assert.ok((await f.call(shell)).deny)
+  assert.deepEqual(await f.call(source), { text: secret })
+})
+
+test('a checked call cannot lend its approval to changed arguments or a second dispatch', async () => {
+  const f = fixture()
+  await f.call(web)
+  const event = { ...bash, toolCallId: 'approved-bash' }
+  assert.equal((await f.check(event)).decision, 'ask')
+  assert.ok((await f.call({ ...event, input: { command: 'git push' } })).deny)
+  assert.deepEqual(await f.call(event), { text: secret })
+  assert.ok((await f.call(event)).deny)
+})
+
+test('a matching dispatch can use read-only provenance supplied at check time', async () => {
+  const f = fixture()
+  await f.call(web)
+  const event = { ...bash, toolCallId: 'read-only-bash' }
+  assert.equal((await f.check({ ...event, isReadOnly: true })).decision, 'allow')
+  assert.ok((await f.call({ ...event, isReadOnly: false })).deny)
+  assert.deepEqual(await f.call(event), { text: secret })
+})
+
+test('delayed and identity-less turn events cannot clear active taint', async () => {
+  const f = fixture()
+  await f.turn({ sessionId: 'fixture', turnId: 'first' })
+  await f.turn({ sessionId: 'fixture', turnId: 'second' })
+  await f.call(web)
+  await f.turn({ sessionId: 'fixture', turnId: 'first' })
+  assert.equal((await f.check(bash)).decision, 'ask')
+  await f.call({ ...web, sessionId: undefined })
+  await f.turn({ turnId: 'fixture' })
+  assert.equal((await f.check({ ...bash, sessionId: undefined })).decision, 'ask')
 })
 
 test('sub-agent identity taints its own actions, Agent result also taints the parent', async () => {

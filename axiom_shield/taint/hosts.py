@@ -2,6 +2,7 @@
 import ipaddress
 import re
 import shlex
+from unicodedata import category, normalize
 from urllib.parse import urlsplit
 
 UNPARSED = "<unparsed>"
@@ -13,6 +14,25 @@ _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 _REMOTE = re.compile(r"(?:[\w.+-]+@)?(\[[0-9a-fA-F:]+\]|[\w.-]+)(:.*)?\Z")
 _GIT = re.compile(r"\bgit@(\[[0-9a-fA-F:]+\]|[\w.-]+):")
 SEPARATOR = re.compile(r"^[;&|()\n]+$")
+
+
+def _domain(host):
+    # Use non-transitional A-labels: e.g. ß must not silently alias ASCII ss.
+    name = normalize("NFKC", host.replace("\u3002", ".").replace("\uff61", ".")).lower().removesuffix(".")
+    labels = []
+    for label in name.split("."):
+        if not label.isascii():
+            if not label or category(label[0]).startswith("M") or not all(
+                    ch == "-" or category(ch)[0] in "LMN" for ch in label):
+                return UNPARSED
+            # Validate the stdlib IDNA constraints before emitting the original label's Punycode.
+            label.encode("idna")
+            label = "xn--" + label.encode("punycode").decode("ascii")
+        if not _LABEL.fullmatch(label):
+            return UNPARSED
+        labels.append(label)
+    domain = ".".join(labels)
+    return domain if len(domain) <= 253 else UNPARSED
 
 
 def normalize_host(authority, scheme=""):
@@ -28,8 +48,8 @@ def normalize_host(authority, scheme=""):
                 return UNPARSED
             host = f"[{ipaddress.IPv6Address(host).compressed}]"
         else:
-            host = host.encode("idna").decode("ascii").lower().removesuffix(".")
-            if len(host) > 253 or not all(_LABEL.fullmatch(label) for label in host.split(".")):
+            host = _domain(host)
+            if host == UNPARSED:
                 return UNPARSED
         return f"{host}:{port}" if port is not None and port != _DEFAULT_PORT.get(scheme) else host
     except (UnicodeError, ValueError):

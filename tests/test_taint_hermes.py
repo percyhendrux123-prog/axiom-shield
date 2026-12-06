@@ -125,6 +125,32 @@ class TaintHookTests(unittest.TestCase):
         self.assertNotIn('post_tool_call', self.host(modules=['pinning']))
         self.assertEqual(self.pre(self.host(modules=[]), 'write_file', {'path': str(self.pins / 'taint.log')})['action'], 'block')
 
+    def test_invalid_post_cannot_clear_taint_or_consume_the_matching_record(self):
+        hooks = self.host(trusted_agents=['owner'])
+        authors = {'created_by': 'owner', 'comments': [], 'parents': []}
+        args = {'task_id': 'fixture'}
+        self.pre(hooks, 'kanban_show', args, call_id='board')
+        post = hooks['post_tool_call']
+        post('kanban_show', {'task_id': 'other'}, session_id='fixture', tool_call_id='board', status='ran', result=authors)
+        self.assertIsNotNone(self.pre(hooks, 'terminal'))
+        post('kanban_show', args, session_id='fixture', tool_call_id='board', result=authors)
+        self.assertIsNotNone(self.pre(hooks, 'terminal'))
+        post('kanban_show', args, session_id='fixture', tool_call_id='board', status='ran', result=authors)
+        self.assertIsNone(self.pre(hooks, 'terminal'))
+
+    def test_delayed_turn_and_missing_session_do_not_reset_state(self):
+        hooks = self.host()
+        self.turn(hooks, 'first')
+        self.turn(hooks, 'second')
+        self.pre(hooks, 'web_search')
+        self.turn(hooks, 'first')
+        self.assertIsNotNone(self.pre(hooks, 'terminal'))
+        anonymous = {'cwd': str(self.workspace)}
+        hooks['pre_llm_call'](turn_id='first', user_message='fixture', **anonymous)
+        hooks['pre_tool_call']('web_search', {}, **anonymous)
+        hooks['pre_llm_call'](turn_id='other', user_message='fixture', **anonymous)
+        self.assertIsNotNone(hooks['pre_tool_call']('terminal', {'command': 'ls'}, **anonymous))
+
     def test_outcomes_hash_only_and_host_learning(self):
         hooks = self.host()
         source_args = {'urls': ['https://example.com/path?note=SOURCE_FIXTURE_MARKER']}

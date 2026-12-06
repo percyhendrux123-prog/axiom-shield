@@ -15,6 +15,7 @@ class Session:
     _provisional: dict = field(default_factory=dict)
     _confirmed: int = 0
     _sequence: int = 0
+    _owner_turns: set = field(default_factory=set)
 
     @property
     def tainted(self):
@@ -31,7 +32,8 @@ class Session:
         return [source for _, source in sorted(rows)[:SOURCE_LIMIT]]
 
     def start_turn(self, turn, scope):
-        if turn and turn != self.turn:
+        if turn and turn not in self._owner_turns:
+            self._owner_turns.add(turn)
             self.turn = turn
             if scope == "turn":
                 self._sources.clear()

@@ -1707,6 +1707,76 @@
     }
   },
   {
+    "name": "idna-distinct-from-ascii",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://faß.example.net/fixture"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://faß.example.net/fixture"
+      }
+    },
+    "settings": {
+      "allowed_hosts": [
+        "fass.example.net"
+      ]
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "xn--fa-hia.example.net"
+      ],
+      "new_hosts": [
+        "xn--fa-hia.example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "idna-exact-allow",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://faß.example.net/fixture"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://faß.example.net/fixture"
+      }
+    },
+    "settings": {
+      "allowed_hosts": [
+        "xn--fa-hia.example.net"
+      ]
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "xn--fa-hia.example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
     "name": "read-local.txt",
     "hermes": {
       "tool": "read_file",

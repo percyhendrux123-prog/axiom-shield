@@ -132,7 +132,7 @@ export function register(on, options = {}) {
     on('turn.start', async ($, e, next) => { await taint.turn($, e); return next(e) })
     on('tool.check', async ($, e, next) => {
       const decided = await next(e)
-      if (decided?.decision === 'deny') return decided
+      if (decided?.decision === 'deny') return taint.check($, e, decided)
       const pin = await enforceHook(state, false, $, e, () => null)
       if (pin?.deny) return { decision: 'deny', reason: pin.deny }
       return taint.check($, e, decided)

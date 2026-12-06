@@ -153,6 +153,12 @@ def vectors():
         url = f'https://{host}/fixture?value=sample'
         yield vector(label, call('web_extract', urls=[url]), call('WebFetch', url=url), source='web', hosts=[host],
                      new=[host] if code == 'TAINTED_NEW_HOST' else [], code=code, **kwargs)
+    url = 'https://faß.example.net/fixture'
+    yield vector('idna-distinct-from-ascii', call('web_extract', urls=[url]), call('WebFetch', url=url), source='web',
+                 hosts=['xn--fa-hia.example.net'], new=['xn--fa-hia.example.net'], code='TAINTED_NEW_HOST',
+                 settings={'allowed_hosts': ['fass.example.net']})
+    yield vector('idna-exact-allow', call('web_extract', urls=[url]), call('WebFetch', url=url), source='web',
+                 hosts=['xn--fa-hia.example.net'], settings={'allowed_hosts': ['xn--fa-hia.example.net']})
     for path, source in [('local.txt', None), ('../outside', 'file_outside'), ('/fixture/work2/near', 'file_outside')]:
         yield vector('read-' + path, call('read_file', path=path), call('Read', file_path=path), source=source)
         yield vector('write-' + path, call('write_file', path=path), call('Write', file_path=path), cats=('write',),

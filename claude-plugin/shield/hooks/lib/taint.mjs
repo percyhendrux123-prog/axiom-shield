@@ -13,6 +13,7 @@ const readers = new Set(['cat', 'head', 'tail', 'less', 'grep'])
 const network = /\b(?:curl|wget|urllib)\b|https?:\/\/|\bgh\s+(?:api|(?:issue|pr)\s+view)\b|\bgit\s+(?:clone|fetch|pull)\b|\b(?:ssh|scp|sftp|nc)\s|\brsync\s+[^\n]*:|\bpython(?:3(?:\.\d+)?)?\s+-m\s+http|\brequests\.|\bfetch\(/i
 const messages = ['*email*', '*gmail*', '*imessage*', '*inbox*', '*_messages*', '*front_desk*']
 const errorReason = 'Axiom Shield: could not verify taint policy (TAINT_ENGINE_ERROR). Approve only if you asked for this.'
+const uncheckedReason = 'Axiom Shield: this tainted call did not match a current permission check. Ask the owner before retrying.'
 const defaults = { modules: ['pinning', 'taint'], preset: 'strict', taint_scope: 'turn', workspace_roots: [], allowed_hosts: [],
   trusted_mcp_servers: [], trusted_toolsets: [], trusted_agents: [], extra_sources: [] }
 
@@ -40,9 +41,12 @@ export function normalizeHost(authority, scheme = '') {
   if (!match) return UNPARSED
   try {
     // Encode an isolated name, not a complete URL. Preserve dotted spelling of numeric hosts.
-    const label = match[1].toLowerCase()
-    const host = label.startsWith('[') ? new URL(`http://${label}`).hostname
-      : (/[^\x00-\x7f]/.test(label) ? new URL(`http://${label}`).hostname : label).replace(/\.$/, '')
+    const ipv6 = match[1].startsWith('[')
+    const label = match[1].replace(/[\u3002\uff61]/g, '.').normalize('NFKC').toLowerCase()
+    const labels = label.replace(/\.$/, '').split('.')
+    if (!ipv6 && labels.some(part => !/^[\p{L}\p{M}\p{N}-]+$/u.test(part) || /^\p{M}/u.test(part))) return UNPARSED
+    const host = ipv6 ? new URL(`http://${label}`).hostname
+      : labels.map(part => /[^\x00-\x7f]/.test(part) ? new URL(`http://${part}`).hostname : part).join('.')
     if (!host.startsWith('[') && (host.length > 253 || !host.split('.').every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))) return UNPARSED
     const port = match[2] === undefined ? undefined : Number(match[2])
     if (port > 65535) return UNPARSED
@@ -170,6 +174,7 @@ export async function decideTaint(tool, args, state, ctx, isReadOnly) {
   try {
     const classified = classify({ tool, input: args, isReadOnly })
     categories = [...classified.categories].sort()
+    if (categories.some(c => !safe.has(c) && !priority.includes(c))) return engineError([])
     effective = [...categories]
     if (effective.includes('write') && await insideWorkspace(classified.writePath, ctx)) effective = effective.map(c => c === 'write' ? 'local_write' : c)
     const hosts = hostsOf(tool, args)
@@ -223,7 +228,7 @@ export function makeTaintHooks(settings, append) {
   async function getState($, e) {
     const key = JSON.stringify([sessionId(e), e.agentId ?? null])
     const current = sessions.get(key) ?? { cwd: await $.session.cwd(), turn: '', seen_hosts: new Set(), sources: [], sources_total: 0,
-      pending: new Map(), agentTainted: false }
+      checks: new Map(), turns: new Set(), revision: 0, agentTainted: false }
     sessions.delete(key)
     sessions.set(key, current)
     if (sessions.size > 1000) sessions.delete(sessions.keys().next().value)
@@ -237,6 +242,7 @@ export function makeTaintHooks(settings, append) {
   }
   async function note(state, kind, tool, args) {
     state.sources_total++
+    state.revision++
     if (state.sources.length < 20) state.sources.push({ kind, tool, args_sha256: await digest(args), at: timestamp() })
   }
   async function agent(state, e) {
@@ -250,34 +256,53 @@ export function makeTaintHooks(settings, append) {
       const state = await getState($, e)
       if (e.agentId) { await agent(state, e); return }
       const id = String(e.turnId ?? '')
-      if (id && id === state.turn) return
       const session = sessionId(e)
+      if (!id || !session || state.turns.has(id)) return
+      state.turns.add(id)
       for (const [key, part] of sessions) if (JSON.parse(key)[0] === session) {
         part.turn = id
         if (settings.taint_scope === 'turn') {
-          part.sources = []; part.sources_total = 0; part.agentTainted = false
+          part.sources = []; part.sources_total = 0; part.agentTainted = false; part.revision++
         }
       }
     })
   }
   async function check($, e, decided) {
-    if (decided?.decision === 'deny' || decided?.decision === 'ask') return decided
     let decision
     try {
       await enqueue(async () => {
         const state = await getState($, e)
+        const id = callId(e)
+        if (decided?.decision === 'deny') { state.checks.delete(id); return }
         await agent(state, e)
-        const args = input(e), id = callId(e)
-        decision = await decideTaint(e.tool, args, state, await context($, e, state), e.isReadOnly)
-        if (decision.action !== 'approve') return
-        const row = { v: 1, at: timestamp(), host: 'claude-code', session: sessionId(e), turn: state.turn,
-          tool: e.tool, tool_call_id: id, args_sha256: await digest(args), categories: decision.categories,
-          new_hosts: decision.new_hosts, code: decision.code, preset: settings.preset, scope: settings.taint_scope,
-          sources: [...state.sources], sources_total: state.sources_total, outcome: 'asked' }
-        await append($, row)
-        if (id !== null) {
-          if (state.pending.size >= 1000) state.pending.delete(state.pending.keys().next().value)
-          state.pending.set(id, { row, hosts: decision.hosts ?? [] })
+        const args = input(e), ctx = await context($, e, state)
+        const argsHash = await digest(args)
+        const previous = state.checks.get(id)
+        const same = previous?.tool === e.tool && argsHash !== null && previous.digest === argsHash &&
+          previous.turn === state.turn && previous.revision === state.revision
+        // The matching source's own optimistic mark must not turn its clean permission check into an ask.
+        const basis = same ? previous.basis : { sources_total: state.sources_total, sources: [...state.sources], seen_hosts: state.seen_hosts }
+        decision = await decideTaint(e.tool, args, basis, ctx, e.isReadOnly)
+        let row
+        if (decision.action === 'approve' && decided?.decision !== 'ask') {
+          row = { v: 1, at: timestamp(), host: 'claude-code', session: sessionId(e), turn: state.turn,
+            tool: e.tool, tool_call_id: id, args_sha256: argsHash, categories: decision.categories,
+            new_hosts: decision.new_hosts, code: decision.code, preset: settings.preset, scope: settings.taint_scope,
+            sources: [...basis.sources], sources_total: basis.sources_total, outcome: 'asked' }
+        }
+        // No check-time mark without correlation: tool.call will pessimistically mark before next().
+        if (id !== null) state.checks.delete(id)
+        if (id !== null && argsHash !== null) {
+          let kind
+          try { kind = same ? null : await sourceKind(e.tool, args, ctx) }
+          catch { kind = 'engine_error' }
+          if (kind) await note(state, kind, e.tool, args)
+        }
+        if (row) await append($, row)
+        if (id !== null && argsHash !== null) {
+          if (state.checks.size >= 1000) state.checks.delete(state.checks.keys().next().value)
+          state.checks.set(id, { row, tool: e.tool, digest: argsHash, turn: state.turn, basis, revision: state.revision,
+            readOnly: e.isReadOnly === true, approvedCode: decision.action === 'approve' ? decision.code : null })
         }
       })
     } catch {
@@ -288,6 +313,7 @@ export function makeTaintHooks(settings, append) {
         if (fallback.action !== 'allow') decision = engineError(fallback.categories, [])
       }
     }
+    if (decided?.decision === 'ask' || decided?.decision === 'deny') return decided
     return decision?.action === 'approve' ? { decision: 'ask', decider: 'person', reason: decision.message } : decided
   }
   async function observe($, e, next) {
@@ -295,22 +321,28 @@ export function makeTaintHooks(settings, append) {
     const prepared = await enqueue(async () => {
       const state = await getState($, e)
       await agent(state, e)
-      const pending = state.pending.get(id)
-      const matching = pending?.row.tool === e.tool && pending.row.args_sha256 !== null && pending.row.args_sha256 === await digest(args)
-      if (matching) state.pending.delete(id)
-      const cleanHosts = !state.sources_total ? hostsOf(e.tool, args) : []
-      const kind = await sourceKind(e.tool, args, await context($, e, state))
+      const checked = state.checks.get(id)
+      const matching = checked?.tool === e.tool && checked.digest === await digest(args) && checked.turn === state.turn
+      const basis = matching && checked.revision === state.revision ? checked.basis : state
+      const ctx = await context($, e, state)
+      const readOnly = e.isReadOnly ?? (matching && checked.readOnly)
+      const decision = await decideTaint(e.tool, args, basis, ctx, readOnly)
+      if (decision.action === 'approve' && (!matching || decision.code !== checked.approvedCode)) return null
+      if (matching) state.checks.delete(id)
+      const kind = matching ? null : await sourceKind(e.tool, args, ctx)
       if (kind) await note(state, kind, e.tool, args)
-      return { state, pending: matching ? pending : undefined, cleanHosts }
+      return { state, row: matching ? checked.row : undefined,
+        hosts: decision.code === 'CLEAN' || decision.action === 'approve' ? (decision.hosts ?? []) : [] }
     })
+    if (!prepared) return { deny: uncheckedReason }
     const result = await next(e)
     const refused = result?.deny !== undefined || result?.decision === 'deny'
     await enqueue(async () => {
-      if (!refused) for (const host of [...prepared.cleanHosts, ...(prepared.pending?.hosts ?? [])]) {
+      if (!refused) for (const host of prepared.hosts) {
         if (host !== UNPARSED) prepared.state.seen_hosts.add(host)
       }
-      if (prepared.pending) try {
-        await append($, { ...prepared.pending.row, at: timestamp(), outcome: refused ? 'refused' : 'ran' })
+      if (prepared.row) try {
+        await append($, { ...prepared.row, at: timestamp(), outcome: refused ? 'refused' : 'ran' })
       } catch { console.warn('Axiom Shield could not append the taint outcome.') }
     })
     return result

@@ -89,6 +89,10 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(trusted_kanban(json.dumps(data), allow))
         self.assertTrue(trusted_kanban(dict(task={'created_by': 'owner'}, comments=[], parents=[]), allow))
         self.assertTrue(trusted_kanban({'tasks': [data]}, allow))
+        self.assertFalse(trusted_kanban({'task': dict(data, comments=[{'author': 'other'}]), 'comments': []}, allow))
+        self.assertFalse(trusted_kanban({'tasks': [data], 'comments': [{'author': 'other'}]}, allow))
+        self.assertFalse(trusted_kanban(dict(data, parents=[{'assignee': 'other'}], parent_handoffs=[]), allow))
+        self.assertFalse(trusted_kanban('{"created_by":"other","created_by":"owner","comments":[],"parents":[]}', allow))
         self.assertFalse(trusted_kanban(data, ()))
         for bad in ('not JSON', [], {}, dict(data, parents=[{}]), dict(data, comments=[{'author': 'other'}]),
                     dict(data, created_by='other'), {'tasks': []}, dict(data, comments='owner')):
@@ -97,6 +101,7 @@ class PolicyTests(unittest.TestCase):
     def test_host_normalization_and_limits(self):
         self.assertEqual(normalize_host('WWW.Example.NET.:443', 'https'), 'www.example.net')
         self.assertEqual(normalize_host('BÜCHER.example.com'), 'xn--bcher-kva.example.com')
+        self.assertEqual(normalize_host('faß.example.com'), 'xn--fa-hia.example.com')
         self.assertEqual(normalize_host('[2001:db8::1]:443', 'wss'), '[2001:db8::1]')
         self.assertEqual(normalize_host('example.net:8443'), 'example.net:8443')
         for value in ('[', 'example.com:99999', 'not a host', '', 'example.com/path', 'user@example.net'):

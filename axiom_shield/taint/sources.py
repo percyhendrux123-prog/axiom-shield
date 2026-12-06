@@ -7,6 +7,7 @@ import re
 
 from ..pinning.canonical import fingerprint
 from ..pinning.gate import timestamp
+from ..pinning.store import _unique_object
 from ..vendor.standing_policy import inside
 from .hosts import SEPARATOR, SHELL_TOOLS, command_text, shell_words
 
@@ -122,19 +123,24 @@ def trusted_kanban(result, trusted):
     if not trusted:
         return False
     try:
-        data = json.loads(result) if isinstance(result, str) else result
+        data = json.loads(result, object_pairs_hook=_unique_object) if isinstance(result, str) else result
         if not isinstance(data, dict):
             return False
         if "tasks" in data:
             tasks = data["tasks"]
-            return isinstance(tasks, list) and bool(tasks) and all(
+            metadata = {"task", "created_by", "comments", "parent_handoffs", "parents"}
+            return not (metadata & data.keys()) and isinstance(tasks, list) and bool(tasks) and all(
                 isinstance(task, dict) and "tasks" not in task and trusted_kanban(task, trusted) for task in tasks)
         task = data.get("task", data)
         if not isinstance(task, dict) or task.get("created_by") not in trusted:
             return False
-        comments = data.get("comments", task.get("comments"))
-        parents = data.get("parent_handoffs", data.get("parents", task.get("parents")))
-        return all(isinstance(rows, list) and all(isinstance(row, dict) and row.get(field) in trusted for row in rows)
-                   for rows, field in ((comments, "author"), (parents, "assignee")))
+        if "created_by" in data and data["created_by"] not in trusted:
+            return False
+        for keys, field in (({"comments"}, "author"), ({"parent_handoffs", "parents"}, "assignee")):
+            lists = [obj[key] for obj in (data, task) for key in keys if key in obj]
+            if not lists or not all(isinstance(rows, list) and all(
+                    isinstance(row, dict) and row.get(field) in trusted for row in rows) for rows in lists):
+                return False
+        return True
     except (ValueError, TypeError, RecursionError):
         return False

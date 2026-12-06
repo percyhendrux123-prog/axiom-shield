@@ -47,9 +47,10 @@ class TaintHooks:
 
     def pre_llm_call(self, **kw):
         turn, user = kw.get("turn_id"), kw.get("user_message")
-        if turn is not None and isinstance(user, str) and user.strip():
+        key = self._session_id(kw)
+        if key and turn is not None and isinstance(user, str) and user.strip():
             with self.lock:
-                self._session(self._session_id(kw), kw).start_turn(str(turn), self.settings.taint_scope)
+                self._session(key, kw).start_turn(str(turn), self.settings.taint_scope)
 
     def _append(self, record):
         TaintLog(resolve_pin_dir(self.pin_dir)).append(record)
@@ -64,6 +65,8 @@ class TaintHooks:
             old = session.pending.pop(call_id, None)
             if old and old.provisional:
                 session.refine(call_id, False)
+            # Reused in-flight IDs cannot identify either completion reliably.
+            track = call_id if old is None else None
             try:
                 provenance = self.provenance(tool_name)
                 ctx = SourceContext(self.settings, session.cwd, provenance[:2] if provenance else None)
@@ -79,15 +82,15 @@ class TaintHooks:
             if decision.action == "approve":
                 audit = audit_record(key, session, call_id, tool_name, args_hash, decision, self.settings)
             if source:
-                session.note(source, call_id)
+                session.note(source, track)
             hosts = tuple(h for h in decision.hosts if h != UNPARSED) if decision.code == "CLEAN" or audit else ()
             provisional = bool(source and source.provisional)
-            if call_id is not None and (hosts or provisional or audit):
+            if track is not None and (hosts or provisional or audit):
                 if len(session.pending) >= 1000:
                     expired = next(iter(session.pending))
                     session.pending.pop(expired)
                     session.refine(expired, False)
-                session.pending[call_id] = _Pending(tool_name, args_hash, hosts, audit, provisional)
+                session.pending[track] = _Pending(tool_name, args_hash, hosts, audit, provisional)
         if audit is not None:
             try:
                 self._append(audit)
@@ -106,16 +109,16 @@ class TaintHooks:
         with self.lock:
             session = self.state.sessions.get(key)
             pending = session.pending.get(call_id) if session else None
-            if pending is None or pending.tool != tool_name:
+            ran = status in RAN
+            if (pending is None or pending.tool != tool_name or pending.digest is None or pending.digest != digest(args)
+                    or not (ran or status in REFUSED)):
                 return
             session.pending.pop(call_id)
-            ran = status in RAN
-            same_args = pending.digest is not None and pending.digest == digest(args)
             if pending.provisional:
-                session.refine(call_id, same_args and status not in REFUSED and trusted_kanban(result, self.settings.trusted_agents))
-            if ran and same_args:
+                session.refine(call_id, ran and trusted_kanban(result, self.settings.trusted_agents))
+            if ran:
                 session.seen_hosts.update(pending.hosts)
-        if pending.audit and (ran or status in REFUSED):
+        if pending.audit:
             try:
                 self._append({**pending.audit, "at": timestamp(), "outcome": "ran" if ran else "refused"})
             except (OSError, TypeError, ValueError, RecursionError):
