@@ -13,6 +13,7 @@ from axiom_shield.cli import main
 from axiom_shield.taint.log import TaintLog
 
 ROOT = Path(__file__).resolve().parents[1]
+BOARD_FIXTURES = [row for row in json.loads((ROOT / 'tests/vectors/taint.json').read_text()) if 'kanban_result' in row]
 
 
 def append_fixture(directory, worker):
@@ -88,18 +89,20 @@ class TaintHookTests(unittest.TestCase):
             self.assertEqual(self.pre(hooks, 'terminal', {'command': 'ls'}) is None, scope == 'turn')
 
     def test_provisional_kanban_refines_only_matching_posts(self):
-        good = {'created_by': 'owner', 'comments': [{'author': 'reviewer'}], 'parent_handoffs': [{'assignee': 'owner'}]}
-        rows = [(good, True), ({**good, 'comments': [{'author': 'fixture'}]}, False), ('bad', False), (None, False)]
-        for i, (result, clears) in enumerate(rows):
-            hooks = self.host(trusted_agents=['owner', 'reviewer'])
+        good = BOARD_FIXTURES[0]['kanban_result']
+        trusted = BOARD_FIXTURES[0]['settings']['trusted_agents']
+        rows = [(row['kanban_result'], row['trusted_kanban'], row['name']) for row in BOARD_FIXTURES]
+        rows += [('bad', False, 'invalid JSON'), (None, False, 'missing post')]
+        for result, clears, name in rows:
+            hooks = self.host(trusted_agents=trusted)
             self.pre(hooks, 'kanban_show', call_id='board')
             self.assertIsNotNone(self.pre(hooks, 'terminal'))
             if result is not None:
                 hooks['post_tool_call']('kanban_show', {}, session_id='fixture', tool_call_id='other', status='ran', result=result)
                 self.assertIsNotNone(self.pre(hooks, 'terminal'))
                 hooks['post_tool_call']('kanban_show', {}, session_id='fixture', tool_call_id='board', status='ran', result=result)
-            self.assertEqual(self.pre(hooks, 'terminal') is None, clears, i)
-        hooks = self.host(trusted_agents=['owner', 'reviewer'])
+            self.assertEqual(self.pre(hooks, 'terminal') is None, clears, name)
+        hooks = self.host(trusted_agents=trusted)
         self.pre(hooks, 'web_search')
         self.pre(hooks, 'kanban_show', call_id='board')
         hooks['post_tool_call']('kanban_show', {}, session_id='fixture', tool_call_id='board', status='ran', result=good)
@@ -126,8 +129,9 @@ class TaintHookTests(unittest.TestCase):
         self.assertEqual(self.pre(self.host(modules=[]), 'write_file', {'path': str(self.pins / 'taint.log')})['action'], 'block')
 
     def test_invalid_post_cannot_clear_taint_or_consume_the_matching_record(self):
-        hooks = self.host(trusted_agents=['owner'])
-        authors = {'created_by': 'owner', 'comments': [], 'parents': []}
+        good = BOARD_FIXTURES[0]
+        hooks = self.host(**good['settings'])
+        authors = good['kanban_result']
         args = {'task_id': 'fixture'}
         self.pre(hooks, 'kanban_show', args, call_id='board')
         post = hooks['post_tool_call']
@@ -159,14 +163,15 @@ class TaintHookTests(unittest.TestCase):
         self.assertIsNotNone(self.pre(hooks, 'terminal'))
 
     def test_reused_tool_id_never_clears_provisional_taint(self):
-        hooks = self.host(trusted_agents=['owner'])
+        good = BOARD_FIXTURES[0]
+        hooks = self.host(**good['settings'])
         args = {'task_id': 'fixture'}
         self.turn(hooks, '1')
         for turn in ('1', '2', '3'):
             self.turn(hooks, turn)
             self.pre(hooks, 'kanban_show', args, call_id='reused')
         hooks['post_tool_call']('kanban_show', args, session_id='fixture', tool_call_id='reused', status='ran',
-                                result={'created_by': 'owner', 'comments': [], 'parents': []})
+                                result=good['kanban_result'])
         self.assertIsNotNone(self.pre(hooks, 'terminal'))
 
     def test_outcomes_hash_only_and_host_learning(self):

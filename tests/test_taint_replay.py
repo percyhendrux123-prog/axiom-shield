@@ -72,14 +72,14 @@ class ReplayTests(unittest.TestCase):
     def test_late_owner_turn_is_not_assumed_and_untrusted_metadata_never_clears(self):
         header = {'task': 'fixture', 'workspace': '/fixture/work', 'owner_turns': ['1'],
                   'settings': {'trusted_agents': ['fixture-owner']}}
-        for authors, count in [(['fixture-owner'], 0), (['other'], 1), ([], 1), ('fixture-owner', 1)]:
+        for authors in (['fixture-owner'], ['other'], [], 'fixture-owner'):
             rows = [header, {'task': 'fixture', 'turn': '1', 'tool': 'kanban_show', 'args': {},
                              'result_meta': {'kanban_authors': authors}},
                     {'task': 'fixture', 'turn': 'not-an-owner-turn', 'tool': 'terminal', 'args': {'command': 'ls'}}]
             with TemporaryDirectory() as tmp:
                 path = Path(tmp) / 'fixture.jsonl'
                 path.write_text('\n'.join(map(json.dumps, rows)))
-                self.assertEqual(replay(read_traces(path))['asks_raw'], count)
+                self.assertEqual(replay(read_traces(path))['asks_raw'], 1)
 
     def test_invalid_trace_does_not_echo_input(self):
         with TemporaryDirectory() as tmp:

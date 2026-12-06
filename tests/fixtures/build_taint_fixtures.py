@@ -15,6 +15,18 @@ def host_cap_args():
             ('host-count-cap', {'urls': ['https://example.com/fixture'] * 200}, ('example.com',))]
 
 
+def board_result(creator='fixture-owner', assignee='fixture-worker', author='fixture-owner', profile='fixture-worker'):
+    return {
+        'task': {'id': 't_00000001', 'title': 'Fixture', 'body': 'Fixture notes', 'created_by': creator,
+                 'assignee': assignee, 'result': 'Fixture result'},
+        'parents': ['t_00000002'], 'children': ['t_00000003'],
+        'comments': [{'author': author, 'body': 'Fixture comment', 'created_at': 1}],
+        'events': [{'kind': 'commented', 'payload': {'author': author, 'len': 15}, 'created_at': 1, 'run_id': None}],
+        'runs': [{'profile': profile, 'status': 'done', 'summary': 'Fixture summary', 'metadata': {'tests': 2}}],
+        'worker_context': 'Fixture context containing the task and handoff.',
+    }
+
+
 def call(tool, **args):
     return {'tool': tool, 'args': args}
 
@@ -49,7 +61,7 @@ def normal():
                          call('read_file', path=f'{file}.json')]
             elif group == 'board':
                 steps = [{**call('kanban_show', task_id=f'fixture-{n + 1}'),
-                          'result_meta': {'kanban_authors': ['fixture-owner', 'fixture-worker']}},
+                          'result_meta': {'kanban_result': board_result()}},
                          call('write_file', path=f'{file}.md', content='Synthetic receipt.\n'),
                          call('terminal', command='python3 -m unittest'), call('terminal', command='python3 -m compileall -q src'),
                          call('kanban_comment', task_id=f'fixture-{n + 1}', body='Fixture tests passed.')]
@@ -199,7 +211,23 @@ def vectors():
                          seen_hosts=[*known, '<unparsed>'], settings={'preset': preset})
     yield vector('outside-search', call('search_files', path='../inbox'), call('Grep', path='../inbox'), source='file_outside')
     yield vector('agent', call('delegate_task'), call('Agent'), source='agent_text', cats=('spin',), code='TAINTED_SPIN')
-    yield vector('board-author', call('kanban_show'), call('TaskGet'), source='agent_text')
+    trust = {'trusted_agents': ['fixture-owner', 'fixture-worker']}
+    good = board_result()
+    for name, result, accepted in [
+        ('trusted', good, True),
+        ('creator', board_result(creator='other'), False),
+        ('assignee', board_result(assignee='other'), False),
+        ('comment', board_result(author='other'), False),
+        ('run-profile', board_result(profile='other'), False),
+        ('unknown-field', {**good, 'annotation': 'Fixture text'}, False),
+        ('unknown-task-field', {**good, 'task': {**good['task'], 'annotation': 'Fixture text'}}, False),
+        ('unattributed-event', {**good, 'events': [{'kind': 'commented', 'payload': {'author': 'other'}}]}, False),
+        ('bad-parent', {**good, 'parents': [{'assignee': 'fixture-owner'}]}, False),
+        ('unknown-context', {**good, 'worker_context': ['Fixture context']}, False),
+        ('missing-runs', {key: value for key, value in good.items() if key != 'runs'}, False),
+    ]:
+        yield vector(f'board-{name}', call('kanban_show'), call('TaskGet'), source='agent_text',
+                     settings=trust, kanban_result=result, trusted_kanban=accepted)
     yield vector('mcp-info', call('mcp__fixture__read_list'), call('mcp__fixture__read_list'), source='mcp')
     yield vector('mcp-trusted', call('mcp__fixture__read_list'), call('mcp__fixture__read_list'), settings={'trusted_mcp_servers': ['fixture']})
     yield vector('messages', call('mcp__fixture__list_messages'), call('mcp__fixture__list_messages'), source='messages')

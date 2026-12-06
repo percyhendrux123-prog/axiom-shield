@@ -4,7 +4,7 @@ import unittest
 
 from axiom_shield.taint.gate import Settings, decide_taint
 from axiom_shield.taint.hosts import hosts_of
-from axiom_shield.taint.sources import SourceContext, is_source
+from axiom_shield.taint.sources import SourceContext, is_source, trusted_kanban
 from axiom_shield.taint.state import TaintState
 
 
@@ -24,6 +24,8 @@ class SharedVectors(unittest.TestCase):
                     state.note(is_source('web_search', {}, ctx))
                 call = row['hermes']
                 tool, args = call['tool'], call['args']
+                if 'kanban_result' in row:
+                    self.assertEqual(trusted_kanban(row['kanban_result'], settings.trusted_agents), row['trusted_kanban'])
                 source = is_source(tool, args, ctx)
                 verdict = decide_taint(tool, args, state, settings)
                 self.assertEqual(dict(source=source.kind if source else None, categories=list(verdict.categories),

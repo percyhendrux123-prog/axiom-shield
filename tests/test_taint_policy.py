@@ -94,19 +94,15 @@ class PolicyTests(unittest.TestCase):
                 self.assertTrue(self.source(tool, args) or (tool in local and classify(tool, args) == {'read'}))
 
     def test_kanban_refinement_validates_every_author(self):
-        data = dict(created_by='owner', comments=[dict(author='agent')], parents=[dict(assignee='owner')])
-        allow = ('owner', 'agent')
-        self.assertTrue(trusted_kanban(json.dumps(data), allow))
-        self.assertTrue(trusted_kanban(dict(task={'created_by': 'owner'}, comments=[], parents=[]), allow))
-        self.assertTrue(trusted_kanban({'tasks': [data]}, allow))
-        self.assertFalse(trusted_kanban({'task': dict(data, comments=[{'author': 'other'}]), 'comments': []}, allow))
-        self.assertFalse(trusted_kanban({'task': dict(data, tasks=[{'created_by': 'other'}])}, allow))
-        self.assertFalse(trusted_kanban({'tasks': [data], 'comments': [{'author': 'other'}]}, allow))
-        self.assertFalse(trusted_kanban(dict(data, parents=[{'assignee': 'other'}], parent_handoffs=[]), allow))
-        self.assertFalse(trusted_kanban('{"created_by":"other","created_by":"owner","comments":[],"parents":[]}', allow))
+        rows = json.loads((ROOT / 'tests/vectors/taint.json').read_text())
+        good = next(row for row in rows if row['name'] == 'board-trusted')
+        allow = good['settings']['trusted_agents']
+        data = good['kanban_result']
+        text = json.dumps(data)
+        self.assertTrue(trusted_kanban(text, allow))
+        self.assertFalse(trusted_kanban(text.replace('"task":', '"task": {}, "task":', 1), allow))
         self.assertFalse(trusted_kanban(data, ()))
-        for bad in ('not JSON', [], {}, dict(data, parents=[{}]), dict(data, comments=[{'author': 'other'}]),
-                    dict(data, created_by='other'), {'tasks': []}, dict(data, comments='owner')):
+        for bad in ('not JSON', [], {}, {'tasks': [data['task']]}, {**data, 'comments': 'fixture-owner'}):
             self.assertFalse(trusted_kanban(bad, allow))
 
     def test_host_normalization_and_limits(self):

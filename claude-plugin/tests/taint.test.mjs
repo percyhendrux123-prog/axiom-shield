@@ -210,6 +210,18 @@ test('every shared vector matches the same decision and provenance on both hosts
   }
 })
 
+test('Kanban trust clears only after a known shape and trusted authors', async () => {
+  const rows = JSON.parse(readFileSync(new URL('../../tests/vectors/taint.json', import.meta.url), 'utf8'))
+  for (const row of rows.filter(row => Object.hasOwn(row, 'kanban_result'))) {
+    const f = fixture(row.settings)
+    const event = { tool: 'kanban_show', sessionId: 'fixture', toolCallId: 'board', provider: { plugin: 'engine', tier: 'core' } }
+    assert.equal((await f.check(event)).decision, 'allow', row.name)
+    assert.equal((await f.check(bash)).decision, 'ask', row.name)
+    await f.call(event, row.kanban_result)
+    assert.equal((await f.check(bash)).decision, row.trusted_kanban ? 'allow' : 'ask', row.name)
+  }
+})
+
 test('Claude-specific source table checks API realpaths and provenance, not result text', async () => {
   const ctx = { settings: loadTaintSettings({ trusted_mcp_servers: ['owner-fixture'], extra_sources: ['Custom*'] }),
     cwd: '/fixture/work', home: '/fixture', realPath: path => {

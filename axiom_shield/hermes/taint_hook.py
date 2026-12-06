@@ -117,7 +117,7 @@ class TaintHooks:
                 return
             session.pending.pop(call_id)
             if pending.provisional:
-                session.refine(call_id, ran and trusted_kanban(result, self.settings.trusted_agents))
+                session.refine(call_id, ran and tool_name == "kanban_show" and trusted_kanban(result, self.settings.trusted_agents))
             if ran:
                 session.seen_hosts.update(pending.hosts)
         if pending.audit:

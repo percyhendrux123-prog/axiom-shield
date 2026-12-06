@@ -12,6 +12,7 @@ const separators = /^[;&|()\n]+$/
 const readers = new Set(['cat', 'head', 'tail', 'less', 'grep'])
 const network = /\b(?:curl|wget|urllib)\b|https?:\/\/|\bgh\s+(?:api|(?:issue|pr)\s+view)\b|\bgit\s+(?:clone|fetch|pull)\b|\b(?:ssh|scp|sftp|nc)\s|\brsync\s+[^\n]*:|\bpython(?:3(?:\.\d+)?)?\s+-m\s+http|\brequests\.|\bfetch\(/i
 const messages = ['*email*', '*gmail*', '*imessage*', '*inbox*', '*_messages*', '*front_desk*']
+const kanban = new Set(['kanban_show', 'kanban_list', 'kanban_attachments'])
 const errorReason = 'Axiom Shield: could not verify taint policy (TAINT_ENGINE_ERROR). Approve only if you asked for this.'
 const uncheckedReason = 'Axiom Shield: this tainted call did not match a current permission check. Ask the owner before retrying.'
 const defaults = { modules: ['pinning', 'taint'], preset: 'strict', taint_scope: 'turn', workspace_roots: [], allowed_hosts: [],
@@ -150,7 +151,7 @@ export async function sourceKind(tool, args, ctx) {
   if (['Read', 'Grep', 'Glob', 'NotebookRead'].includes(tool) &&
       !(await insideWorkspace(args.file_path ?? args.notebook_path ?? args.path ?? (['Grep', 'Glob'].includes(tool) ? ctx.cwd : null), ctx))) return 'file_outside'
   if (shell.has(tool) && await shellFetch(args, ctx)) return 'shell_fetch'
-  if (['Agent', 'Task', 'Workflow', 'TaskGet', 'ListAgents'].includes(tool)) return 'agent_text'
+  if (kanban.has(tool) || ['Agent', 'Task', 'Workflow', 'TaskGet', 'ListAgents'].includes(tool)) return 'agent_text'
   const mcp = /^mcp__(.+?)__(.*)$/.exec(tool)
   const server = ctx.provider?.plugin?.startsWith('mcp:') ? ctx.provider.plugin.slice(4) : (mcp?.[1] ?? args.server)
   const leaf = mcp && tool.slice(`mcp__${server}__`.length)
@@ -158,6 +159,44 @@ export async function sourceKind(tool, args, ctx) {
   if ((tool.startsWith('mcp__') || tool === 'ReadMcpResourceTool') && !ctx.settings.trusted_mcp_servers.includes(server)) return 'mcp'
   if (ctx.settings.extra_sources.some(pattern => globMatch(pattern, tool))) return 'extra'
   return null
+}
+
+const boardFields = new Set('task parents unsatisfied_parents children comments events runs worker_context'.split(' '))
+const taskFields = new Set(('id title body status assignee tenant priority workspace_kind workspace_path created_by ' +
+  'created_at started_at completed_at result current_run_id model_override provider_override completion_contract last_failure_error').split(' '))
+const runFields = new Set('id profile status outcome summary error metadata started_at ended_at'.split(' '))
+const eventFields = new Set('kind payload created_at run_id'.split(' '))
+const eventMeta = new Set(('author assignee profile created_by len status parents creator_task_id tenant workspace_kind ' +
+  'workspace_path branch_name project_id skills goal_mode model_override provider_override lock expires run_id pid started_at parent').split(' '))
+const workerResultFields = new Set(['claim_lock', 'exit_code', 'last_output'])
+const authors = new Set(['author', 'assignee', 'profile', 'created_by'])
+const object = value => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
+const shape = (value, fields) => object(value) && Object.keys(value).every(key => fields.has(key))
+const ids = value => Array.isArray(value) && [...value].every(id => typeof id === 'string' && /^t_[0-9a-f]{8}$/.test(id))
+const scalar = value => value === null || ['string', 'number', 'boolean'].includes(typeof value)
+const rows = (value, fn) => Array.isArray(value) && [...value].every(fn)
+
+// Only a native, structured result can supply board authorship. Do not parse arbitrary tool text.
+function trustedKanban(result, trusted) {
+  if (!trusted.length || !shape(result, boardFields) || typeof result.worker_context !== 'string') return false
+  const { task, parents, children, comments, events, runs } = result
+  if (!shape(task, taskFields) || !Object.values(task).every(scalar) ||
+      !trusted.includes(task.created_by) || !trusted.includes(task.assignee) || !ids(parents) || !ids(children)) return false
+  const waiting = Object.hasOwn(result, 'unsatisfied_parents') ? result.unsatisfied_parents : []
+  if (!rows(waiting, row => shape(row, new Set(['id', 'status'])) && ids([row.id]) && typeof row.status === 'string')) return false
+  if (!rows(comments, row => shape(row, new Set(['author', 'body', 'created_at'])) &&
+      trusted.includes(row.author) && Object.values(row).every(scalar))) return false
+  if (!rows(runs, row => shape(row, runFields) && trusted.includes(row.profile) &&
+      Object.entries(row).every(([key, value]) => scalar(value) || (key === 'metadata' && object(value))))) return false
+  const runIds = new Set(runs.map(row => row.id).filter(Number.isInteger))
+  return rows(events, row => {
+    if (!shape(row, eventFields) || typeof row.kind !== 'string') return false
+    if (row.payload === null || !Object.hasOwn(row, 'payload')) return true
+    const linked = row.kind === 'worker_result' && runIds.has(row.run_id)
+    return object(row.payload) && Object.entries(row.payload).every(([key, value]) =>
+      (eventMeta.has(key) || (linked && workerResultFields.has(key))) &&
+      (authors.has(key) ? trusted.includes(value) : key === 'parents' ? ids(value) : scalar(value)))
+  })
 }
 
 function quietFetch(tool, args) {
@@ -246,7 +285,10 @@ export function makeTaintHooks(settings, append) {
   async function note(state, kind, tool, args) {
     state.sources_total++
     state.revision++
-    if (state.sources.length < 20) state.sources.push({ kind, tool, args_sha256: await digest(args), at: timestamp() })
+    if (state.sources.length >= 20) return undefined
+    const source = { kind, tool, args_sha256: await digest(args), at: timestamp() }
+    state.sources.push(source)
+    return source
   }
   async function agent(state, e) {
     if (e.agentId && !state.agentTainted) {
@@ -300,16 +342,16 @@ export function makeTaintHooks(settings, append) {
         }
         // No check-time mark without correlation: tool.call will pessimistically mark before next().
         if (id !== null) state.checks.delete(id)
-        let kind
+        let kind, source
         if (id !== null && argsHash !== null) {
           try { kind = same ? previous.kind : await sourceKind(e.tool, args, ctx) }
           catch { kind = 'engine_error' }
-          if (kind && !same) await note(state, kind, e.tool, args)
+          if (kind) source = same ? previous.source : await note(state, kind, e.tool, args)
         }
         if (row) await append(io, row)
         if (id !== null && argsHash !== null) {
           if (state.checks.size >= 1000) state.checks.delete(state.checks.keys().next().value)
-          state.checks.set(id, { row, kind, tool: e.tool, digest: argsHash, turn: state.turn, basis, revision: state.revision,
+          state.checks.set(id, { row, kind, source, tool: e.tool, digest: argsHash, turn: state.turn, basis, revision: state.revision,
             readOnly: e.isReadOnly === true, approvedCode: decision.action === 'approve' ? decision.code : null })
         }
       })
@@ -338,14 +380,24 @@ export function makeTaintHooks(settings, append) {
       if (decision.action === 'approve' && (!matching || decision.code !== checked.approvedCode)) return null
       if (matching) state.checks.delete(id)
       const kind = await sourceKind(e.tool, args, ctx)
-      if (kind && (!matching || kind !== checked.kind)) await note(state, kind, e.tool, args)
-      return { state, row: matching ? checked.row : undefined,
+      let source
+      if (kind) source = matching && kind === checked.kind ? checked.source : await note(state, kind, e.tool, args)
+      const nativeBoard = e.tool === 'kanban_show' && e.provider?.plugin === 'engine' && e.provider?.tier === 'core'
+      return { state, provisional: nativeBoard ? source : undefined, row: matching ? checked.row : undefined,
         hosts: !kind && !checked?.kind && (decision.code === 'CLEAN' || decision.action === 'approve') ? (decision.hosts ?? []) : [] }
     })
     if (!prepared) return { deny: uncheckedReason }
     const result = await next(e)
     const refused = result?.deny !== undefined || result?.decision === 'deny'
     await enqueue(async () => {
+      const index = prepared.state.sources.indexOf(prepared.provisional)
+      // Once audit entries were truncated, retain taint rather than losing the last source record.
+      if (!refused && index >= 0 && prepared.state.sources_total === prepared.state.sources.length &&
+          trustedKanban(result, settings.trusted_agents)) {
+        prepared.state.sources.splice(index, 1)
+        prepared.state.sources_total--
+        prepared.state.revision++
+      }
       if (!refused) for (const host of prepared.hosts) {
         if (host !== UNPARSED) prepared.state.seen_hosts.add(host)
       }

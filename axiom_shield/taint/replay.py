@@ -65,10 +65,7 @@ def _provenance(meta):
 
 
 def _trusted(meta, settings):
-    if "kanban_result" in meta:
-        return trusted_kanban(meta["kanban_result"], settings.trusted_agents)
-    authors = meta.get("kanban_authors")
-    return isinstance(authors, list) and bool(authors) and all(author in settings.trusted_agents for author in authors)
+    return trusted_kanban(meta.get("kanban_result"), settings.trusted_agents)
 
 
 def _key(pair):
@@ -127,7 +124,7 @@ def replay(traces, preset="strict", scope="turn"):
             for index, source, decision, meta in outcomes:
                 ran = meta.get("status", "ran") in ("ran", "ok", "success", "completed")
                 if source and source.provisional and not meta.get("missing_post"):
-                    state.refine(index, ran and _trusted(meta, settings))
+                    state.refine(index, ran and source.tool == "kanban_show" and _trusted(meta, settings))
                 if not source and ran and not meta.get("missing_post") and (decision.code == "CLEAN" or decision.action == "approve"):
                     state.seen_hosts.update(host for host in decision.hosts if host != UNPARSED)
     total = len(traces)
