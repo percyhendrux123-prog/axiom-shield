@@ -319,6 +319,10 @@ def generate():
         pair = vectors[mark:]
         vectors[mark:] = [{**row, 'id': f"{row['id']}-{preset}", 'settings': {'exit_preset': preset}}
                           for row in pair for preset in ('quiet', 'strict')]
+    json_duplicate = r'{"fixture":"\ud800","fixture":"ordinary"}'
+    vectors.extend((reply('guard-json-duplicate-escaped-surrogate', json_duplicate, expect={'changed': False}),
+                    tool('gate-json-duplicate-escaped-surrogate', 'terminal', {'command': json_duplicate}, claude='Bash',
+                         expect={'action': 'allow', 'code': 'EXIT_CLEAN'})))
     for file, data in [('exit_leaks.jsonl', leaks), ('exit_normal.jsonl', normal), ('exit_known_gaps.jsonl', gaps)]:
         dump(CORPUS / file, data)
     dump(ROOT / 'vectors/exit.json', vectors)

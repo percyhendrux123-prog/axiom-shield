@@ -5114,5 +5114,26 @@
   "settings": {
    "exit_preset": "strict"
   }
+ },
+ {
+  "id": "guard-json-duplicate-escaped-surrogate",
+  "surface": "reply",
+  "text": "{\"fixture\":\"\\ud800\",\"fixture\":\"ordinary\"}",
+  "expect": {
+   "changed": false
+  }
+ },
+ {
+  "id": "gate-json-duplicate-escaped-surrogate",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{\"fixture\":\"\\ud800\",\"fixture\":\"ordinary\"}"
+  },
+  "claude": "Bash",
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
  }
 ]

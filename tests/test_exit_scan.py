@@ -103,6 +103,11 @@ class ScanTests(unittest.TestCase):
         with self.assertRaisesRegex(ScanError, 'JSON limit|exceeds exit inspection depth'):
             views('[' * 20000 + '"fixture"' + ']' * 20000)
 
+    def test_plain_json_atoms_do_not_duplicate_inspection(self):
+        from axiom_shield.exit.decode import views
+        text = '[' + '"id",' * 160000 + '"last"]'
+        self.assertEqual([v.name for v in views(text)], ['raw'])
+
     def test_store_permissions_and_no_values_in_issue_records(self):
         from axiom_shield.exit.canary import CanaryStore
         with TemporaryDirectory() as tmp:

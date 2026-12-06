@@ -21,6 +21,8 @@ HEX = re.compile(r"[a-fA-F0-9]{24,}")
 PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
 ENTITY = re.compile(r'&(?:#(?:[xX][0-9A-Fa-f]+|[0-9]+);?|[A-Za-z][A-Za-z0-9]{0,30};?)')
 JSON_TOKEN = re.compile(r'''[{}\[\]:,]|[ \t\r\n]+|"(?:\\.|[^"\\\x00-\x1f])*"|true|false|null|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?''')
+JSON_ATOM = re.compile(r'"[A-Za-z0-9]*"')
+SURROGATE = re.compile(r'[\ud800-\udfff]')
 # Default_Ignorable_Code_Point in addition to the Cf category. Include reserved
 # code points in the property, not just the assigned variation selectors/tags.
 IGNORABLE = re.compile(r'[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\u3164\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
@@ -267,8 +269,13 @@ def _json_edits(text, depth):
     for _ in _json_strings(doc):  # Validate structural depth even without string fields.
         pass
     for match in JSON_TOKEN.finditer(text):
-        if match[0].startswith('"') and (value := json.loads(match[0])):
-            yield match.start(), match.end(), value
+        token = match[0]
+        # Quotes already fence ASCII atoms for raw matching and carrier
+        # decoding. Do not build an edit for every ID or short list entry.
+        if token.startswith('"') and not JSON_ATOM.fullmatch(token):
+            # Escaped unpaired surrogates are not Unicode scalar values.
+            # Inspect surrounding text losslessly, as for invalid UTF-8.
+            yield match.start(), match.end(), SURROGATE.sub('\ufffd', json.loads(token))
 
 
 def _percent(token):

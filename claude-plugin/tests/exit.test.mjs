@@ -57,6 +57,12 @@ test('a batch replaces all runs without moving source spans or spending the view
   assert.equal(source.slice(...match.span(decoded.length - 6, decoded.length)), ':after')
 })
 
+test('ordinary JSON atoms use the raw inspection only', async () => {
+  const { views } = await lib()
+  const text = '[' + '"id",'.repeat(160000) + '"last"]'
+  assert.deepEqual(views(text).map(v => v.name), ['raw'])
+})
+
 test('reply samples and tool decisions', async () => {
   const { guardReply, makeCanarySet, decideExit, exitDefaults } = await lib()
   const store = await makeCanarySet(key, { literals: [{ label: 'literal', value: marker }] })

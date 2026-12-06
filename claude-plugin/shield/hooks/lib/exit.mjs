@@ -200,8 +200,11 @@ function* jsonEdits(text, depth) {
   if (depth >= 10) throw new Error('Exit inspection JSON limit')
   for (const _ of jsonStrings(doc)) { /* validate structural depth even without string fields */ }
   for (const m of text.matchAll(/"(?:\\.|[^"\\\x00-\x1f])*"/g)) {
-    const value = JSON.parse(m[0])
-    if (value) yield [m.index, m.index + m[0].length, value]
+    // Quotes already fence ASCII atoms in the raw inspection.
+    if (/^"[A-Za-z0-9]*"$/.test(m[0])) continue
+    // With the Unicode flag this replaces only unpaired surrogate units.
+    const value = JSON.parse(m[0]).replace(/[\uD800-\uDFFF]/gu, '\ufffd')
+    yield [m.index, m.index + m[0].length, value]
   }
 }
 
