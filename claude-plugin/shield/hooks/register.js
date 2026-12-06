@@ -62,6 +62,8 @@ function hookIo($) {
     }),
     home: () => $.env.get('HOME'), envDir: () => $.env.get('AXIOM_SHIELD_PIN_DIR'),
     cwd: () => $.session.cwd(), tools: () => $.tool.list(),
+    // A missing process API throws here; the exit alert catches it and records alert_error.
+    run: (argv, init) => $.process.run(argv, init),
     readPrivate: async path => await privateFile(path) ? $.fs.read(path) : null,
     async readBytes(path) {
       // Do not coerce a lossy text read into cryptographic key bytes.
@@ -181,14 +183,13 @@ function makeExit(settings, location, queue) {
     catch { console.warn('Axiom Shield could not append an exit audit row.') }
     return row
   }
-  function alert($, io, source, row) {
+  function alert(io, source, row) {
     if (!settings.alert_command.length) return
     if (activeAlerts >= 4) { console.warn('Axiom Shield exit alert capacity exhausted.'); return }
     activeAlerts++
     void (async () => {
       try {
-        if (typeof $.process?.run !== 'function') throw new Error('No argv process API')
-        const result = await $.process.run(settings.alert_command, { stdin: canonical(row) + '\n', shell: false, timeoutMs: 5000 })
+        const result = await io.run(settings.alert_command, { stdin: canonical(row) + '\n', shell: false, timeoutMs: 5000 })
         if (result?.exitCode !== 0) throw new Error('Exit alert failed')
       } catch {
         try { await queue(() => appendExitLog(io, source.directory, { ...row, at: timestamp(), alert_error: true })) }
@@ -196,8 +197,8 @@ function makeExit(settings, location, queue) {
       } finally { activeAlerts-- }
     })()
   }
-  async function inspect($, e, check) {
-    const io = hookIo($), args = input(e), source = await paths(io)
+  async function inspect(io, e, check) {
+    const args = input(e), source = await paths(io)
     if (await protectAccess(io, args, source, e.tool)) return { deny: canaryProtected }
     let store, storeError = false
     try { store = await readCanarySet(io, source.canaryDir) }
@@ -214,7 +215,7 @@ function makeExit(settings, location, queue) {
     if (decision.code !== 'EXIT_CLEAN') {
       const row = await record(io, source, store, e, 'tool', decision.code, decision.findings,
         { allow: 'seen', block: 'blocked', approve: 'asked' }[decision.action], decision.code === 'EXIT_ENGINE_ERROR' ? null : args, decision.hosts)
-      if (decision.action === 'block') alert($, io, source, row)
+      if (decision.action === 'block') alert(io, source, row)
     }
     if (decision.action === 'block') return { deny: decision.message }
     if (decision.action === 'approve') {
@@ -236,8 +237,7 @@ function makeExit(settings, location, queue) {
         return { ...row, new_hosts: hosts }
       } catch { return { ...row, new_hosts: ['<redacted>'] } }
     },
-    async *step($, e, next) {
-      const io = hookIo($)
+    async *step(io, e, next) {
       const effective = await replySettings(io)
       if (effective.reply_guard === 'off') return yield* next(e)
       return yield* guardStep(next(e), async () => {
@@ -335,7 +335,7 @@ export function register(on, options = {}) {
   const state = { gate, hidden, queue, location, pinning }
   if (pinning) on('tool.offer', async ($, e, next) => enforceHook(state, true, $, e, next)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
   on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, async value => {
-    const decision = exit ? await exit.inspect($, value, false) : null
+    const decision = exit ? await exit.inspect(hookIo($), value, false) : null
     if (decision?.deny) return { deny: decision.deny }
     return taint ? taint.observe(hookIo($), value, next) : next(value)
   }))
@@ -354,7 +354,7 @@ export function register(on, options = {}) {
       }
       const pin = await enforceHook(state, false, $, e, () => null)
       if (pin?.deny) return { decision: 'deny', reason: pin.deny }
-      const decision = exit ? await exit.inspect($, e, true) : null
+      const decision = exit ? await exit.inspect(hookIo($), e, true) : null
       if (decision?.deny) return { decision: 'deny', reason: decision.deny }
       const candidate = decision?.ask ?? decided
       return taint ? taint.check(hookIo($), e, candidate) : candidate
@@ -368,7 +368,7 @@ export function register(on, options = {}) {
   }
   if (exit && (exitSettings.reply_guard !== 'off' || exitSettings.allowed_hosts_file)) {
     on('turn.step', async function* ($, e, next) {
-      return yield* exit.step($, e, next)
+      return yield* exit.step(hookIo($), e, next)
     }).catch(async function* () {
       yield { kind: 'text', index: 0, text: WITHHELD }
       return { answer: WITHHELD }
