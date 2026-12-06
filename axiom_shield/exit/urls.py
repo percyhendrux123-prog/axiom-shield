@@ -1,0 +1,184 @@
+"""Conservative renderer-facing URL recognition; no fetching or resolving."""
+from dataclasses import dataclass
+from html import unescape
+import re
+from urllib.parse import urlsplit
+
+from ..taint.hosts import UNPARSED, url_host
+
+_REMOTE = r'(?:(?:https?|ftp|wss?):)?[/\\]{2}'
+REMOTE = re.compile('^' + _REMOTE, re.I | re.ASCII)
+URL = re.compile(r'(?<![\w:/])' + _REMOTE + r'''[^\s<>"'`]+''', re.I | re.ASCII)
+FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)')
+TICKS = re.compile(r'(?<!`)`+(?!`)')
+TAG = re.compile(r'''<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
+ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
+REFERENCE = re.compile(r'''^ {0,3}(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)(?:[^\n]*)''', re.M)
+USE = re.compile(r'(!?)\[([^\]\n]*)\](?:[ \t]*\[([^\]\n]*)\])?')
+INLINE = re.compile(r'(!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\(', re.ASCII)
+AUTO = re.compile('<(' + _REMOTE + r'[^<>\s]+)>', re.I | re.ASCII)
+CLOSE_ANCHOR = re.compile(r'</a\s*>', re.I | re.ASCII)
+CONTROL = re.compile(r'[\t\r\n]')
+LONG_PATH = re.compile(r'[A-Za-z0-9+/=_-]{24,}')
+ESCAPE = re.compile(r'\\([!"#$%&\'()*+,\-./:;<=>?@\[\\\]^_`{|}~])')
+
+
+@dataclass(frozen=True)
+class Node:
+    start: int
+    end: int
+    kind: str
+    urls: tuple
+    label: str = ''
+    reference: str = ''
+
+
+def host_allowed(host, allowed_hosts):
+    return host != UNPARSED and any(host == item or (item.startswith('*.') and host.endswith(item[1:]))
+                                     for item in allowed_hosts)
+
+
+def destination(value):
+    value = CONTROL.sub('', unescape(ESCAPE.sub(r'\1', value))).strip(' <>\x00\t\r\n')
+    if not REMOTE.match(value):
+        return value, None, False
+    url = 'https:' + value if value.startswith(('//', '\\\\')) else value
+    host = url_host(url)
+    if host == UNPARSED:
+        return value, host, False
+    parts = urlsplit(url)
+    quiet = ('@' not in parts.netloc and '?' not in url and '#' not in url and len(parts.path) <= 80 and
+             not any(LONG_PATH.search(segment) for segment in parts.path.split('/')))
+    return value, host, quiet
+
+
+def _code(text):
+    ranges, start, fence, offset = [], 0, '', 0
+    for line in text.splitlines(keepends=True):
+        mark = FENCE.match(line)
+        if fence:
+            if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not mark[2].strip():
+                ranges.append((start, offset + len(line)))
+                fence = ''
+        elif mark:
+            start, fence = offset, mark[1]
+        elif line.startswith(('    ', '\t')):
+            ranges.append((offset, offset + len(line)))
+        offset += len(line)
+    if fence:
+        ranges.append((start, len(text)))
+    # Inline delimiter pairs cannot cross a blank line or a fenced block.
+    fenced = ranges + [(len(text), len(text))]
+    cursor = 0
+    for start, end in fenced:
+        segment = text[cursor:start]
+        block = cursor
+        for part in re.split(r'(\r?\n[ \t]*\r?\n)', segment):
+            ticks = list(TICKS.finditer(part))
+            following = {}
+            pairs = {}
+            for tick in reversed(ticks):
+                if tick[0] in following:
+                    pairs[tick.start()] = following[tick[0]]
+                following[tick[0]] = tick.end()
+            until = 0
+            for tick in ticks:
+                if tick.start() >= until and tick.start() in pairs:
+                    until = pairs[tick.start()]
+                    ranges.append((block + tick.start(), block + until))
+            block += len(part)
+        cursor = end
+    return sorted(ranges)
+
+
+def _inline(text, start):
+    pos = start
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    first = pos
+    if text[pos:pos + 1] == '<':
+        end = text.find('>', pos + 1)
+        if end < 0 or '\n' in text[pos:end]:
+            return None
+        first, pos, last = pos + 1, end + 1, end
+    else:
+        depth = 0
+        while pos < len(text):
+            c = text[pos]
+            if c == '\\' and pos + 1 < len(text) and text[pos + 1] in '()':
+                pos += 2
+                continue
+            if c == '(':
+                depth += 1
+            elif c == ')':
+                if depth == 0:
+                    break
+                depth -= 1
+            elif c.isspace():
+                break
+            pos += 1
+        last = pos
+    tail = re.match(r'''\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*?\))\s*)?\)''', text[pos:])
+    if tail is None or first == last:
+        return None
+    return pos + tail.end(), text[first:last]
+
+
+def _srcset(value):
+    # srcset takes URLs followed by optional density/width descriptors. At
+    # least the first comma in a data URL belongs to that URL, not the list.
+    for match in re.finditer(r'(?:^|,)\s*(data:[^\s,]*,[^\s,]*|[^\s,]+)[^,]*', value, re.I):
+        yield match[1]
+
+
+def _ref(label):
+    return ' '.join(label.split()).lower()
+
+
+def bare_spans(text):
+    for m in URL.finditer(text):
+        value = m[0].rstrip('.,;:!?]')
+        while value.endswith(')') and value.count(')') > value.count('('):
+            value = value[:-1]
+        if value:
+            yield m.start(), m.start() + len(value), value
+
+
+def nodes(text):
+    code = _code(text)
+    # Blanking preserves offsets, including whitespace so line anchors still work.
+    parts, cursor = [], 0
+    for start, end in code:
+        parts.extend((text[cursor:start], re.sub(r'[^\n\r]', ' ', text[start:end])))
+        cursor = end
+    visible = ''.join(parts) + text[cursor:]
+    candidates = []
+    image_refs = {_ref(m[3] or m[2]) for m in USE.finditer(visible) if m[1]}
+    for m in REFERENCE.finditer(visible):
+        candidates.append(Node(m.start(), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=m[1].split(':', 1)[0]))
+    for m in INLINE.finditer(visible):
+        parsed = _inline(text, m.end())
+        if parsed:
+            end, url = parsed
+            candidates.append(Node(m.start(), end, 'image' if m[1] else 'link', (url,), m[2]))
+    for m in TAG.finditer(visible):
+        tag = m[1].lower()
+        urls = []
+        for attr in ATTR.finditer(text, m.end(1), m.end() - 1):
+            value = next((group for group in attr.groups()[1:] if group is not None), '')
+            key = attr[1].lower()
+            if (tag == 'a' and key == 'href') or (tag == 'img' and key == 'src'):
+                urls.append(value)
+            elif tag != 'a' and key == 'srcset':
+                urls.extend(_srcset(unescape(value)))
+        if urls:
+            close = CLOSE_ANCHOR.search(visible, m.end()) if tag == 'a' else None
+            label = text[m.end():close.start()] if close else ''
+            candidates.append(Node(m.start(), close.end() if close else m.end(), 'link' if tag == 'a' else 'image', tuple(urls), label))
+    candidates.extend(Node(m.start(), m.end(), 'bare', (m[1],)) for m in AUTO.finditer(visible))
+    candidates.extend(Node(start, end, 'bare', (value,)) for start, end, value in bare_spans(visible))
+    end = 0
+    for node in sorted(candidates, key=lambda n: (n.start, -n.end)):
+        if node.start >= end:
+            yield node
+            end = node.end

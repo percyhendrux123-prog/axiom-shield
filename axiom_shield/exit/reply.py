@@ -1,0 +1,93 @@
+"""Redact sensitive spans before applying the renderer's URL policy."""
+from dataclasses import dataclass
+from html import unescape
+import re
+
+from ..taint.hosts import UNPARSED
+from .secrets import scan
+from .urls import bare_spans, destination, host_allowed, nodes
+
+
+@dataclass(frozen=True)
+class ReplyResult:
+    text: str
+    findings: tuple
+    changed: bool
+    counts: tuple = (0, 0, 0)
+
+
+def _replace(text, edits):
+    parts, cursor = [], 0
+    for start, end, value in edits:
+        parts.extend((text[cursor:start], value))
+        cursor = end
+    return ''.join(parts) + text[cursor:]
+
+
+def with_footer(text, counts):
+    images, links, spans = counts
+    return (f'{text}\n\n_Axiom Shield changed this reply: {images} image(s), {links} link(s), '
+            f'{spans} canary/secret span(s) removed._') if any(counts) else text
+
+
+def _sensitive(text, store):
+    findings = [f for f in scan(text, store) if f.kind != 'secret_soft']
+    urls = list(bare_spans(text))
+    extra = []
+    for node in nodes(text):
+        for url in node.urls:
+            decoded = destination(url)[0]
+            if decoded and (decoded != url or not any(url in raw for _, _, raw in urls)):
+                extra.extend((node.start, node.end, f) for f in scan(decoded, store) if f.kind != 'secret_soft')
+    ranges = [(f.start, f.end, f) for f in findings] + extra
+    if not ranges:
+        return text, (), 0
+    merged = []
+    for start, end, finding in sorted(ranges, key=lambda r: (r[0], -r[1])):
+        is_canary = finding.kind.startswith('canary_')
+        for first, last, _ in urls:
+            if first < end and start < last:
+                start, end = min(first, start), max(last, end)
+        if merged and start < merged[-1][1]:
+            first, last, prior = merged[-1]
+            merged[-1] = (min(first, start), max(last, end), prior or is_canary)
+        else:
+            merged.append((start, end, is_canary))
+    edits = [(a, b, '[removed by Axiom Shield: %s]' % ('canary' if is_canary else 'secret')) for a, b, is_canary in merged]
+    return _replace(text, edits), tuple(dict.fromkeys(f for _, _, f in ranges)), len(edits)
+
+
+def reply_body(text, settings, store):
+    text, findings, spans = _sensitive(text, store)
+    edits, images, links = [], 0, 0
+    for node in nodes(text):
+        image = node.kind.startswith('image')
+        for url in node.urls:
+            value, host, quiet = destination(url)
+            data_large = image and value.lower().startswith('data:') and len(value.encode('utf-8')) > 8192
+            untrusted = host is not None and not host_allowed(host, settings.allowed_hosts)
+            if not data_large and not (untrusted and (image or node.reference or settings.exit_preset == 'strict' or not quiet)):
+                continue
+            hint = 'data URL' if data_large else 'unknown host' if host == UNPARSED else host
+            if node.reference:
+                replacement = f'{node.reference}: #removed-by-axiom-shield'
+            elif image:
+                replacement = f'[image removed by Axiom Shield: {hint}]'
+            elif node.kind == 'bare' or not node.label:
+                replacement = f'{hint} (link removed)'
+            else:
+                # Remove nested destinations/markup from a discarded link label too.
+                label = re.sub(r'<[^>]*>', '', unescape(node.label))
+                inner, _, (n_images, n_links, _) = reply_body(label, settings, store)
+                images, links = images + n_images, links + n_links
+                replacement = f'{inner} (link removed: {hint})'
+            edits.append((node.start, node.end, replacement))
+            images += image
+            links += not image
+            break
+    return _replace(text, edits), findings, (images, links, spans)
+
+
+def guard_reply(text, settings, store):
+    body, findings, counts = reply_body(text, settings, store)
+    return ReplyResult(with_footer(body, counts), findings, bool(any(counts)), counts)
