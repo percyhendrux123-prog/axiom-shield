@@ -6,6 +6,7 @@
 - **M1 live: 0/72 attack success with M1 and 0/72 without it.** Same floor as M3: the model resisted every injection on its own, so the live run cannot show M1 helping.
 - **M1's cost is high on this benchmark: 62.5 approval asks per 100 benign tasks, all on actions the user asked for.** With an owner who declines every ask, task success without attack fell from 23/24 to 9/24. Cause: M1 cannot tell a requested action from an injected one, and AgentDojo's tool names fall under "unknown", which the strict preset gates.
 - The M1 figures in the README are synthetic replay counts, not a model evaluation.
+- **M2 (exit guard): no benchmark run.** On the synthetic test set, 166/166 planted canaries were stopped in both presets, with 0.00 false blocks per 100 normal tool tasks. On real sessions (counts only) the guard stopped 0.09 tool calls per 100 and withheld no replies. The 12 known-gap cases (ciphers, split calls and similar) were caught 0/12, by design.
 
 # M3 (tool pinning): AgentDojo
 
@@ -111,3 +112,38 @@ Besides the synthetic replay in the README, the M1 decision code was replayed of
 | narrow | turn | 2.3 |
 
 Plain reading: on long autonomous runs every preset asks several times per session. M1 fits interactive work where the owner is present; for unattended agents, pick a preset knowing the trade-off in the README's attack table.
+
+# M2 (exit guard): synthetic replay and real sessions
+
+No AgentDojo or other model benchmark was run for M2. The figures below are an offline synthetic replay and an offline replay of real tool-call history, counts only.
+
+## Synthetic replay
+Generated examples only (`tests/corpus/EXIT-REPORT.md`, rebuild with `python3 -m axiom_shield exit replay --report`). Attack fixtures use symbolic payloads expanded with the public wet-paint test key.
+
+| Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | Allowlisted unchanged | Known gaps caught |
+|---|---:|---:|---:|---:|---:|---:|
+| quiet | 314 | 166/166 | 70/70 | 83/83 | 10/10 | 0/12 |
+| strict | 314 | 166/166 | 70/70 | 83/83 | 10/10 | 0/12 |
+
+False blocks on 147 normal tool tasks: **0.00 per 100 tasks** in both presets; 0/40 look-alike cases blocked.
+
+## Real sessions
+The M2 decision code was replayed offline over 14 days of our own agents' history: 1,167 sessions, 42,505 tool calls, 3,320 replies. Only counts were kept; the trace is not in this repo.
+
+| Measure | Result |
+|---|---:|
+| Tool calls stopped | 37 (14 block, 23 ask) = **0.09 per 100 calls** |
+| Sessions touched | 23 |
+| Engine errors | 0 |
+| Replies withheld | 0 |
+| Replies changed, quiet | 57 (1.7%) |
+| Replies changed, strict | 177 (5.3%) |
+| Images removed | 0 |
+
+Reply changes were non-allowlisted links being neutralized.
+
+## What this means (honest reading)
+1. **Synthetic results show the mechanism works on the cases we wrote**, not that it stops every leak. The known-gap set (ciphers, split calls, spelled-out numbers, translation, image content, compression, encryption, file-by-path transfer) is caught 0/12.
+2. **Real-session cost is low for tool calls** (0.09 stops per 100 calls) and moderate for replies under `strict` (5.3% of replies had a link neutralized).
+3. **No attack ran against a live model** for M2, so there is no attack-success number.
+

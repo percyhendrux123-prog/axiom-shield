@@ -2,7 +2,7 @@
 
 > **Scope and intent.** Everything here is defensive: governance, containment and audit logging for people running their own AI agents. These tools stop unapproved outbound actions, enforce allowlists and keep logs that show tampering. Words like *decoy*, *exfiltrate* or *tamper* in these repos describe what the tools catch or test against, or a trap set on your own site for visitors who ignore its rules. Nothing here reaches into anyone else's systems.
 
-Two modules ship today. **M3** pins tool definitions. **M1** is a taint gate: after the agent reads untrusted input, consequential actions need the owner's approval. Benchmark results, including the ones that show nothing, are in [EVAL-RESULTS.md](EVAL-RESULTS.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
+Three modules ship today. **M3** pins tool definitions. **M1** is a taint gate: after the agent reads untrusted input, consequential actions need the owner's approval. **M2** is an exit guard: it removes remote image carriers, neutralizes non-allowlisted links, and strips planted canaries and secrets from replies, and it blocks tool calls that would carry them out. Benchmark results, including the ones that show nothing, are in [EVAL-RESULTS.md](EVAL-RESULTS.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 Axiom Shield M3 pins MCP and plugin tool definitions. A new server, a new tool on an approved server, or a changed definition stays blocked until an owner reviews and approves it. A pinned, unchanged tool runs without a prompt. Review shows the definition diff and warnings about instruction-like text, sensitive-path references, and hidden characters. Treat all tool text as untrusted, including text shown in review.
 
@@ -147,7 +147,7 @@ The many-runs subset contains seven clean tool calls and seven replies whose onl
 
 ## Known limits (open review findings)
 
-Every finding from the two code reviews is either fixed in this tree or listed here. Most are heuristic gaps that the README already calls heuristics.
+Every finding from the M3, M1 and M2 code reviews is either fixed in this tree or listed here. Most are heuristic gaps that the README already calls heuristics.
 
 - **Source and destination detection is heuristic.** Shell reads, shell fetches and hosts inside tool arguments are found by pattern, not by watching the OS. Some read forms and some ways of naming a host in an argument are not recognized. A tool whose name classifies it as a read and whose arguments name a host in an unrecognized form is not gated. Use `strict`, keep `allowed_hosts` short, and add network isolation if you need a hard boundary.
 - **Python and JavaScript engines differ slightly.** The vendored classifiers (not editable here) treat a few read-prefixed MCP tool names differently, so the same MCP tool can be gated in Hermes and not in Claude Code. Glob with an absolute pattern is judged by the working directory in the mod. Two cosmetic host-spelling differences (IPv4-mapped IPv6, a trailing U+FEFF) are self-consistent in each engine.
@@ -160,6 +160,13 @@ Every finding from the two code reviews is either fixed in this tree or listed h
 - **M3 lock file.** An agent that can hold the pending-directory lock can stall pending writes and the owner's approval; there is no timeout.
 - **Fingerprints of integers above 2^53** differ between Python and the mod. That fails closed; use separate pin directories per host.
 - **`quiet` allows short URL paths to new hosts**, so data can leave in a path or subdomain under `quiet`. `strict` gates it.
+- **M2 link scan can be slow on unusual replies.** Some pathological reply shapes make link checking take time that grows with the square of the reply length. A guard error withholds the reply (fails closed); what each host does if the hook times out instead is not verified. A linear rewrite is in progress.
+- **M2 large JSON tool arguments are scanned more than once.** Quoted values inside parsed JSON arguments are rescanned, which costs memory and time on very large arguments. Size, depth and node caps still apply and fail closed. This is an optimization, not a detection gap.
+- **M2 Python engine is slower than the JavaScript one** on text dense with encoded runs (about 4 to 5 seconds per MB, linear). It fails closed.
+- **M2 lone surrogates.** A literal unpaired surrogate in input makes the Python engine return an engine error (tool call blocked or reply withheld) while the JavaScript engine scans normally. Both fail safe; they are not yet identical.
+- **M2 quiet mode can over-strip.** An image-start marker with no following link (common in some code) makes `quiet` neutralize every non-allowlisted URL in that reply. This is noise, not a leak, and is documented in the spec.
+- **M2 does not parse HTML like a browser.** A few rarely rendered HTML embedding forms and CSS functions are not inspected. Treat a front end that renders replies as full HTML as outside M2's guarantee.
+- **M2 view limit.** The decoded-view cap is set far above anything reached in practice, so it is a bound by construction, not a tripwire.
 - **Native host behaviour is tested through fakes.** Real Hermes and Claude Code event payloads, approval handling, headless refusal and the mod's file modes need a smoke test on your host.
 
 ## Tests
