@@ -367,7 +367,9 @@ export function register(on, options = {}) {
     })
   }
   if (exit && (exitSettings.reply_guard !== 'off' || exitSettings.allowed_hosts_file)) {
-    on('turn.step', exit.step).catch(async function* () {
+    on('turn.step', async function* ($, e, next) {
+      return yield* exit.step($, e, next)
+    }).catch(async function* () {
       yield { kind: 'text', index: 0, text: WITHHELD }
       return { answer: WITHHELD }
     })
