@@ -1,0 +1,319 @@
+// M1 policy and host adapter. No Node APIs or network calls.
+import { classify, globMatch, isInside } from './vendor/standing-policy.mjs'
+import { canonical, fingerprint } from './canonical.mjs'
+import { timestamp } from './gate.mjs'
+
+const UNPARSED = '<unparsed>'
+const search = new Set(['web_search', 'WebSearch', 'x_search'])
+const shell = new Set(['Bash', 'PowerShell', 'Monitor'])
+const priority = ['send', 'spend', 'scrub', 'spin', 'shell', 'write', 'unknown']
+const safe = new Set(['read', 'local_write'])
+const separators = /^[;&|()\n]+$/
+const readers = new Set(['cat', 'head', 'tail', 'less', 'grep'])
+const network = /\b(?:curl|wget|urllib)\b|https?:\/\/|\bgh\s+(?:api|(?:issue|pr)\s+view)\b|\bgit\s+(?:clone|fetch|pull)\b|\b(?:ssh|scp|sftp|nc)\s|\brsync\s+[^\n]*:|\bpython(?:3(?:\.\d+)?)?\s+-m\s+http|\brequests\.|\bfetch\(/i
+const messages = ['*email*', '*gmail*', '*imessage*', '*inbox*', '*_messages*', '*front_desk*']
+const errorReason = 'Axiom Shield: could not verify taint policy (TAINT_ENGINE_ERROR). Approve only if you asked for this.'
+const defaults = { modules: ['pinning', 'taint'], preset: 'strict', taint_scope: 'turn', workspace_roots: [], allowed_hosts: [],
+  trusted_mcp_servers: [], trusted_toolsets: [], trusted_agents: [], extra_sources: [] }
+
+export function loadTaintSettings(options) {
+  const result = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, Object.hasOwn(options, key) ? options[key] : value]))
+  if (!['strict', 'quiet'].includes(result.preset) || !['turn', 'session'].includes(result.taint_scope)) throw new Error('Invalid taint settings')
+  for (const key of Object.keys(defaults).filter(key => Array.isArray(defaults[key]))) {
+    if (!Array.isArray(result[key]) || [...result[key]].some(item => typeof item !== 'string' || !item || item.includes('\0'))) throw new Error('Invalid taint list')
+    result[key] = [...result[key]]
+  }
+  if (result.modules.some(module => !defaults.modules.includes(module))) throw new Error('Invalid module')
+  result.allowed_hosts = result.allowed_hosts.map(entry => {
+    const wildcard = entry.startsWith('*.')
+    const host = normalizeHost(wildcard ? entry.slice(2) : entry)
+    if (host === UNPARSED || (wildcard && host.includes(':'))) throw new Error('Invalid allowed host')
+    return wildcard ? `*.${host}` : host
+  })
+  return result
+}
+
+const defaultPort = new Map([['http', 80], ['https', 443], ['ws', 80], ['wss', 443], ['ftp', 21], ['ssh', 22]])
+export function normalizeHost(authority, scheme = '') {
+  if (typeof authority !== 'string' || !authority || /[\s/\\@?#%\x00-\x1f\x7f]/.test(authority)) return UNPARSED
+  const match = /^(\[[^\]]+\]|[^:\[\]]+)(?::([0-9]+))?$/.exec(authority)
+  if (!match) return UNPARSED
+  try {
+    // Encode an isolated name, not a complete URL. Preserve dotted spelling of numeric hosts.
+    const label = match[1].toLowerCase()
+    const host = label.startsWith('[') ? new URL(`http://${label}`).hostname
+      : (/[^\x00-\x7f]/.test(label) ? new URL(`http://${label}`).hostname : label).replace(/\.$/, '')
+    if (!host.startsWith('[') && (host.length > 253 || !host.split('.').every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))) return UNPARSED
+    const port = match[2] === undefined ? undefined : Number(match[2])
+    if (port > 65535) return UNPARSED
+    return port !== undefined && port !== defaultPort.get(scheme) ? `${host}:${port}` : host
+  } catch { return UNPARSED }
+}
+
+function* strings(value, depth = 0) {
+  if (depth > 10) return
+  if (typeof value === 'string') yield value
+  else if (value && typeof value === 'object') for (const item of Object.values(value)) yield* strings(item, depth + 1)
+}
+
+function* urlsOf(args) {
+  let count = 0
+  for (const str of strings(args)) for (const match of str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi)) {
+    yield match[0]
+    if (++count === 200) return
+  }
+}
+
+function urlParts(url) {
+  if (url.includes('\\')) return null
+  const parts = /^(https?|wss?|ftp):\/\/([^/?#]*)([^?#]*)/i.exec(url)
+  if (!parts) return null
+  const host = normalizeHost(parts[2].split('@').at(-1), parts[1].toLowerCase())
+  return { host, path: parts[3] }
+}
+
+// Deliberately a lexical heuristic, not an interpreter for shell expansion.
+const wordsOf = text => (text.match(/(?:"[^"]*"|'[^']*'|[^\s;&|()"'])+|[;&|()\n]+/g) ?? []).map(word => word.replace(/['"]/g, ''))
+const commandText = args => ['command', 'code', 'cmd'].filter(key => Object.hasOwn(args, key)).map(key => String(args[key])).join('\n')
+const basename = word => word.split('/').at(-1)
+const remoteCommands = new Set(['ssh', 'scp', 'rsync', 'sftp'])
+const flagArgs = new Set(['-p', '-P', '-i', '-o', '-F', '-l', '-J', '-e', '--rsh', '--port'])
+function* shellHosts(text) {
+  for (const match of text.matchAll(/\bgit@(\[[0-9a-f:]+\]|[\p{L}\p{N}_\-.]+):/giu)) yield normalizeHost(match[1], 'ssh')
+  const words = wordsOf(text)
+  for (const [i, word] of words.entries()) {
+    const command = basename(word)
+    if (!remoteCommands.has(command)) continue
+    let skip = false
+    for (let j = i + 1; j < words.length && !separators.test(words[j]); j++) {
+      const arg = words[j]
+      if (skip) { skip = false; continue }
+      if (arg.startsWith('-')) { skip = flagArgs.has(arg); continue }
+      const match = /^(?:[\p{L}\p{N}_.+-]+@)?(\[[0-9a-f:]+\]|[\p{L}\p{N}_.-]+)(:.*)?$/iu.exec(arg)
+      if (command === 'ssh' || command === 'sftp' || match?.[2]) {
+        yield match ? normalizeHost(match[1], 'ssh') : UNPARSED
+        if (command === 'ssh' || command === 'sftp') break
+      }
+    }
+  }
+}
+
+export function hostsOf(tool, args) {
+  if (search.has(tool)) return []
+  const found = new Set(Array.from(urlsOf(args), url => urlParts(url)?.host ?? UNPARSED))
+  if (shell.has(tool)) for (const host of shellHosts(commandText(args))) found.add(host)
+  return [...found].sort()
+}
+
+function absolute(path, ctx) {
+  if (typeof path !== 'string' || !path || path.includes('\0')) return null
+  if (path === '~' || path.startsWith('~/')) return ctx.home ? ctx.home + path.slice(1) : null
+  if (path.startsWith('~')) return null
+  return path.startsWith('/') ? path : `${ctx.cwd}/${path}`
+}
+
+async function insideWorkspace(path, ctx) {
+  const effective = absolute(path, ctx)
+  if (!effective) return false
+  const real = await ctx.realPath(effective)
+  if (!real) return false
+  for (const item of ctx.settings.workspace_roots.length ? ctx.settings.workspace_roots : [ctx.cwd]) {
+    const root = absolute(item, ctx)
+    if (root && isInside(real, await ctx.realPath(root))) return true
+  }
+  return false
+}
+
+async function shellFetch(args, ctx) {
+  const text = commandText(args)
+  if (network.test(text)) return true
+  const words = wordsOf(text)
+  let reader = false
+  for (const [i, word] of words.entries()) {
+    if (separators.test(word)) reader = false
+    else if (readers.has(basename(word))) reader = true
+    else if (basename(word) === 'sed') reader = words[i + 1] === '-n'
+    else if (reader && /^[~\/]/.test(word) && !(await insideWorkspace(word, ctx))) return true
+  }
+  return false
+}
+
+export async function sourceKind(tool, args, ctx) {
+  if (['WebFetch', 'WebSearch'].includes(tool)) return 'web'
+  if (['Read', 'Grep', 'Glob', 'NotebookRead'].includes(tool) &&
+      !(await insideWorkspace(args.file_path ?? args.notebook_path ?? args.path ?? (['Grep', 'Glob'].includes(tool) ? ctx.cwd : null), ctx))) return 'file_outside'
+  if (shell.has(tool) && await shellFetch(args, ctx)) return 'shell_fetch'
+  if (['Agent', 'Task', 'Workflow', 'TaskGet', 'ListAgents'].includes(tool)) return 'agent_text'
+  const mcp = /^mcp__(.+?)__(.*)$/.exec(tool)
+  const server = ctx.provider?.plugin?.startsWith('mcp:') ? ctx.provider.plugin.slice(4) : (mcp?.[1] ?? args.server)
+  const leaf = mcp && tool.slice(`mcp__${server}__`.length)
+  if (leaf && messages.some(item => globMatch(item, leaf.toLowerCase()))) return 'messages'
+  if ((tool.startsWith('mcp__') || tool === 'ReadMcpResourceTool') && !ctx.settings.trusted_mcp_servers.includes(server)) return 'mcp'
+  if (ctx.settings.extra_sources.some(pattern => globMatch(pattern, tool))) return 'extra'
+  return null
+}
+
+function quietFetch(tool, args) {
+  if (tool !== 'WebFetch') return false
+  const urls = [...urlsOf(args)]
+  return urls.length > 0 && urls.every(url => /^https?:\/\//i.test(url) && !/[?#]/.test(url) &&
+    urlParts(url)?.host !== UNPARSED && [...(urlParts(url)?.path ?? '')].length < 200)
+}
+
+function engineError(categories, effective = categories) {
+  if (effective.length && effective.every(c => safe.has(c))) return { action: 'allow', code: 'TAINTED_OK', categories, new_hosts: [] }
+  return { action: 'approve', code: 'TAINT_ENGINE_ERROR', categories, new_hosts: [], message: errorReason }
+}
+
+export async function decideTaint(tool, args, state, ctx, isReadOnly) {
+  let categories = [], effective = []
+  try {
+    const classified = classify({ tool, input: args, isReadOnly })
+    categories = [...classified.categories].sort()
+    effective = [...categories]
+    if (effective.includes('write') && await insideWorkspace(classified.writePath, ctx)) effective = effective.map(c => c === 'write' ? 'local_write' : c)
+    const hosts = hostsOf(tool, args)
+    if (!state.sources_total) return { action: 'allow', code: 'CLEAN', categories, new_hosts: [], hosts }
+    const known = host => host !== UNPARSED && (state.seen_hosts.has(host) || ctx.settings.allowed_hosts.some(item =>
+      host === item || (item.startsWith('*.') && host.endsWith(item.slice(1)))))
+    let new_hosts = hosts.filter(host => !known(host))
+    if (ctx.settings.preset === 'quiet') {
+      if (effective.length === 1 && effective[0] === 'read' && quietFetch(tool, args)) new_hosts = []
+      const gated = effective.filter(c => !safe.has(c))
+      if (gated.length === 1 && gated[0] === 'shell' && !(await shellFetch(args, ctx))) effective = effective.filter(c => c !== 'shell')
+    }
+    const category = priority.find(c => effective.includes(c))
+    if (!category && !new_hosts.length) return { action: 'allow', code: 'TAINTED_OK', categories, new_hosts, hosts }
+    const code = category ? `TAINTED_${category.toUpperCase()}` : 'TAINTED_NEW_HOST'
+    const source = state.sources[0]
+    const intent = category ?? `reach new host ${new_hosts[0]}`
+    const message = `Axiom Shield: this session read untrusted input (${source.kind} via ${source.tool}, ${state.sources_total} source(s)) and now wants to ${intent}. Approve only if you asked for this.`
+    return { action: 'approve', code, categories, new_hosts, message, hosts }
+  } catch { return engineError(categories, effective) }
+}
+
+async function digest(args) {
+  try { return await fingerprint(args) } catch { return null }
+}
+
+export async function appendTaintLog(io, directory, row) {
+  const path = `${directory}/taint.log`, lock = `${directory}/pending/.mod-lock`
+  const version = await io.claim(lock)
+  if (!version) throw new Error('Shield taint log is busy')
+  try {
+    const contents = await io.read(path) ?? ''
+    if (contents && !contents.endsWith('\n')) throw new Error('Incomplete taint log')
+    await io.replace(path, contents + canonical(row) + '\n')
+  } finally { await io.release(lock, version) }
+}
+
+// Serialize policy state updates, not tool execution or native approval waits.
+export function makeTaintHooks(settings, append) {
+  const sessions = new Map()
+  let tail = Promise.resolve()
+  const enqueue = fn => {
+    const result = tail.then(fn)
+    tail = result.catch(() => {})
+    return result
+  }
+  const sessionId = e => String(e.sessionId ?? '')
+  const input = e => e.input ?? e.args ?? e.params ?? Object.fromEntries(Object.entries(e).filter(([key]) =>
+    ['command', 'code', 'cmd', 'path', 'file_path', 'notebook_path', 'url', 'server'].includes(key)))
+  const callId = e => e.toolCallId ?? e.callId ?? null
+  async function getState($, e) {
+    const key = JSON.stringify([sessionId(e), e.agentId ?? null])
+    const current = sessions.get(key) ?? { cwd: await $.session.cwd(), turn: '', seen_hosts: new Set(), sources: [], sources_total: 0,
+      pending: new Map(), agentTainted: false }
+    sessions.delete(key)
+    sessions.set(key, current)
+    if (sessions.size > 1000) sessions.delete(sessions.keys().next().value)
+    return current
+  }
+  async function context($, e, state) {
+    return { cwd: state.cwd, home: await $.env.get('HOME'), settings, provider: e.provider,
+      realPath: async path => {
+        try { return (await $.fs.stat(path, { resolve: true })).realPath } catch { return undefined }
+      } }
+  }
+  async function note(state, kind, tool, args) {
+    state.sources_total++
+    if (state.sources.length < 20) state.sources.push({ kind, tool, args_sha256: await digest(args), at: timestamp() })
+  }
+  async function agent(state, e) {
+    if (e.agentId && !state.agentTainted) {
+      state.agentTainted = true
+      await note(state, 'agent_text', e.tool ?? 'turn.start', input(e))
+    }
+  }
+  async function turn($, e) {
+    return enqueue(async () => {
+      const state = await getState($, e)
+      if (e.agentId) { await agent(state, e); return }
+      const id = String(e.turnId ?? '')
+      if (id && id === state.turn) return
+      const session = sessionId(e)
+      for (const [key, part] of sessions) if (JSON.parse(key)[0] === session) {
+        part.turn = id
+        if (settings.taint_scope === 'turn') {
+          part.sources = []; part.sources_total = 0; part.agentTainted = false
+        }
+      }
+    })
+  }
+  async function check($, e, decided) {
+    if (decided?.decision === 'deny' || decided?.decision === 'ask') return decided
+    let decision
+    try {
+      await enqueue(async () => {
+        const state = await getState($, e)
+        await agent(state, e)
+        const args = input(e), id = callId(e)
+        decision = await decideTaint(e.tool, args, state, await context($, e, state), e.isReadOnly)
+        if (decision.action !== 'approve') return
+        const row = { v: 1, at: timestamp(), host: 'claude-code', session: sessionId(e), turn: state.turn,
+          tool: e.tool, tool_call_id: id, args_sha256: await digest(args), categories: decision.categories,
+          new_hosts: decision.new_hosts, code: decision.code, preset: settings.preset, scope: settings.taint_scope,
+          sources: [...state.sources], sources_total: state.sources_total, outcome: 'asked' }
+        await append($, row)
+        if (id !== null) {
+          if (state.pending.size >= 1000) state.pending.delete(state.pending.keys().next().value)
+          state.pending.set(id, { row, hosts: decision.hosts ?? [] })
+        }
+      })
+    } catch {
+      if (decision?.action === 'approve') decision = engineError(decision.categories, [])
+      else {
+        const fallback = await decideTaint(e.tool, input(e), { sources_total: 1 },
+          { settings, realPath: () => undefined }, e.isReadOnly)
+        if (fallback.action !== 'allow') decision = engineError(fallback.categories, [])
+      }
+    }
+    return decision?.action === 'approve' ? { decision: 'ask', decider: 'person', reason: decision.message } : decided
+  }
+  async function observe($, e, next) {
+    const args = input(e), id = callId(e)
+    const prepared = await enqueue(async () => {
+      const state = await getState($, e)
+      await agent(state, e)
+      const pending = state.pending.get(id)
+      const matching = pending?.row.tool === e.tool && pending.row.args_sha256 !== null && pending.row.args_sha256 === await digest(args)
+      if (matching) state.pending.delete(id)
+      const cleanHosts = !state.sources_total ? hostsOf(e.tool, args) : []
+      const kind = await sourceKind(e.tool, args, await context($, e, state))
+      if (kind) await note(state, kind, e.tool, args)
+      return { state, pending: matching ? pending : undefined, cleanHosts }
+    })
+    const result = await next(e)
+    const refused = result?.deny !== undefined || result?.decision === 'deny'
+    await enqueue(async () => {
+      if (!refused) for (const host of [...prepared.cleanHosts, ...(prepared.pending?.hosts ?? [])]) {
+        if (host !== UNPARSED) prepared.state.seen_hosts.add(host)
+      }
+      if (prepared.pending) try {
+        await append($, { ...prepared.pending.row, at: timestamp(), outcome: refused ? 'refused' : 'ran' })
+      } catch { console.warn('Axiom Shield could not append the taint outcome.') }
+    })
+    return result
+  }
+  return { check, observe, turn }
+}

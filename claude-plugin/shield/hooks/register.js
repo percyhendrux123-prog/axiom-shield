@@ -1,5 +1,6 @@
 import { createGate, decide, ENGINE_ERROR, PROTECTED, protects } from './lib/gate.mjs'
 import { makeStore, pinPaths, reviewPending, StoreError } from './lib/store.mjs'
+import { appendTaintLog, loadTaintSettings, makeTaintHooks } from './lib/taint.mjs'
 
 // Compose the host's file operations without exposing them to policy logic.
 function filesystem({ exists, read, stat, write, rename, remove }) {
@@ -36,9 +37,8 @@ function filesystem({ exists, read, stat, write, rename, remove }) {
   }
 }
 
-// Enforce pins for one offer or call; module state arrives as an argument.
-async function enforceHook({ gate, hidden, queue, location }, offer, $, e, next) {
-  const io = {
+function hookIo($) {
+  return {
     ...filesystem({
       exists: path => $.fs.exists(path), read: path => $.fs.read(path),
       stat: path => $.fs.stat(path, { resolve: true }),
@@ -48,6 +48,11 @@ async function enforceHook({ gate, hidden, queue, location }, offer, $, e, next)
     home: () => $.env.get('HOME'), envDir: () => $.env.get('AXIOM_SHIELD_PIN_DIR'),
     cwd: () => $.session.cwd(), tools: () => $.tool.list(),
   }
+}
+
+// Enforce pins for one offer or call; module state arrives as an argument.
+async function enforceHook({ gate, hidden, queue, location, pinning }, offer, $, e, next) {
+  const io = hookIo($)
   function refuse(message) {
     if (!offer) return { deny: message }
     if (e.for === 'list') {
@@ -60,7 +65,7 @@ async function enforceHook({ gate, hidden, queue, location }, offer, $, e, next)
     if (offer && e.provider?.plugin === 'engine' && e.provider?.tier === 'core') return next(e)
     const paths = await location(io)
     if (!offer && protects(e, paths.spellings)) return refuse(PROTECTED)
-    const definition = await gate.inspect(e.tool, offer ? e.provider : undefined, io)
+    const definition = pinning ? await gate.inspect(e.tool, offer ? e.provider : undefined, io) : null
     if (!offer && definition?.kind === 'mcp' && protects(e, paths.spellings, true)) return refuse(PROTECTED)
     if (definition) {
       const store = makeStore(io, paths.directory)
@@ -91,6 +96,18 @@ export function register(on, options = {}) {
     if (configError) throw new Error('Invalid Shield configuration')
     return pinPaths(io, options.pin_dir)
   }
+  let settings
+  try { settings = loadTaintSettings(options) }
+  catch {
+    console.warn('Axiom Shield: invalid taint configuration; using strict/session.')
+    settings = loadTaintSettings({ taint_scope: 'session' })
+  }
+  const pinning = settings.modules.includes('pinning')
+  const taint = settings.modules.includes('taint') ? makeTaintHooks(settings, ($, row) => queue(async () => {
+    const io = hookIo($)
+    const { directory } = await location(io)
+    await appendTaintLog(io, directory, row)
+  })) : null
 
   on('session.start', async ($, e, next) => {
     gate.clear()
@@ -106,9 +123,21 @@ export function register(on, options = {}) {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  const state = { gate, hidden, queue, location }
-  on('tool.offer', async ($, e, next) => enforceHook(state, true, $, e, next)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
-  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, next)).catch(($, e, next) => next.called ? next(e) : { deny: ENGINE_ERROR })
+  const state = { gate, hidden, queue, location, pinning }
+  if (pinning) on('tool.offer', async ($, e, next) => enforceHook(state, true, $, e, next)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
+  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, taint ? value => taint.observe($, value, next) : next))
+    .catch(($, e, next) => next.called ? next(e) : { deny: ENGINE_ERROR })
+
+  if (taint) {
+    on('turn.start', async ($, e, next) => { await taint.turn($, e); return next(e) })
+    on('tool.check', async ($, e, next) => {
+      const decided = await next(e)
+      if (decided?.decision === 'deny') return decided
+      const pin = await enforceHook(state, false, $, e, () => null)
+      if (pin?.deny) return { decision: 'deny', reason: pin.deny }
+      return taint.check($, e, decided)
+    })
+  }
 
   on('command.run', { command: 'shield' }, async ($, e) => {
     const display = text => ({ text, isTextDisplayOnly: true })

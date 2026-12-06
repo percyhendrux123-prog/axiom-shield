@@ -1,8 +1,8 @@
 {
   "name": "axiom-shield",
   "displayName": "Deploy Axiom Shield",
-  "version": "0.1.0",
-  "description": "Pin tool descriptions and hold changes for explicit owner review.",
+  "version": "0.2.0",
+  "description": "Pin tool descriptions and ask before consequential actions after untrusted reads.",
   "author": {"name": "Deploy Axiom", "email": "axiom@deployaxiom.com"},
   "homepage": "https://github.com/percyhendrux123-prog/axiom-shield",
   "repository": "https://github.com/percyhendrux123-prog/axiom-shield",
@@ -19,6 +19,15 @@
       "title": "Pin plugin tools in addition to MCP tools",
       "description": "Also pin tools that come from plugins, not only MCP servers. On by default.",
       "default": true
-    }
+    },
+    "modules": {"type": "string", "multiple": true, "title": "Enabled Shield modules", "default": ["pinning", "taint"]},
+    "preset": {"type": "string", "title": "Taint preset (strict or quiet)", "default": "strict"},
+    "taint_scope": {"type": "string", "title": "Taint scope (turn or session)", "default": "turn"},
+    "workspace_roots": {"type": "string", "multiple": true, "title": "Workspace roots", "default": []},
+    "allowed_hosts": {"type": "string", "multiple": true, "title": "Allowed exact hosts or wildcard suffixes", "default": []},
+    "trusted_mcp_servers": {"type": "string", "multiple": true, "title": "Trusted MCP servers", "default": []},
+    "trusted_toolsets": {"type": "string", "multiple": true, "title": "Trusted plugin toolsets (Hermes only)", "default": []},
+    "trusted_agents": {"type": "string", "multiple": true, "title": "Trusted task-board authors (Hermes only)", "default": []},
+    "extra_sources": {"type": "string", "multiple": true, "title": "Additional source-name globs", "default": []}
   }
 }

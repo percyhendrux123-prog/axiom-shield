@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "axiom-shield"
-version = "0.1.0"
-description = "Owner-reviewed tool definition pinning for AI agents"
+version = "0.2.0"
+description = "Owner-reviewed tool definition pinning and taint approvals for AI agents"
 requires-python = ">=3.10"
 authors = [{name = "Deploy Axiom", email = "axiom@deployaxiom.com"}]
 license = {file = "LICENSE"}
