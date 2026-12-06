@@ -55,16 +55,19 @@ export function normalizeHost(authority, scheme = '') {
 }
 
 function* strings(value, depth = 0) {
-  if (depth > 10) return
+  if (depth > 10) { yield null; return }
   if (typeof value === 'string') yield value
   else if (value && typeof value === 'object') for (const item of Object.values(value)) yield* strings(item, depth + 1)
 }
 
 function* urlsOf(args) {
   let count = 0
-  for (const str of strings(args)) for (const match of str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi)) {
-    yield match[0]
-    if (++count === 200) return
+  for (const str of strings(args)) {
+    if (str === null) { yield UNPARSED; return }
+    for (const match of str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi)) {
+      yield match[0]
+      if (++count === 200) { yield UNPARSED; return }
+    }
   }
 }
 

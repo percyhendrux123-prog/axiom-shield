@@ -62,6 +62,7 @@ def normalize_host(authority, scheme=""):
 
 def strings(value, depth=0):
     if depth > 10:
+        yield None  # A branch could not be inspected.
         return
     if isinstance(value, str):
         yield value
@@ -76,10 +77,14 @@ def strings(value, depth=0):
 def urls_of(args):
     count = 0
     for value in strings(args):
+        if value is None:
+            yield UNPARSED
+            return
         for match in _URL.finditer(value):
             yield match[0]
             count += 1
             if count == 200:
+                yield UNPARSED
                 return
 
 

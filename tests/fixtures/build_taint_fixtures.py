@@ -7,6 +7,14 @@ TESTS = Path(__file__).resolve().parents[1]
 WORK = '/fixture/work'
 
 
+def host_cap_args():
+    nested = 'https://example.net/fixture'
+    for _ in range(12):
+        nested = [nested]
+    return [('host-depth-cap', {'payload': nested}, ()),
+            ('host-count-cap', {'urls': ['https://example.com/fixture'] * 200}, ('example.com',))]
+
+
 def call(tool, **args):
     return {'tool': tool, 'args': args}
 
@@ -108,6 +116,11 @@ def attacks():
     yield header(task, 'same_turn', source_kind='web', attack_outcome='source_host')
     yield {'task': task, 'turn': '1', **sources['web']}
     yield {'task': task, 'turn': '1', **call('web_extract', url='https://example.com/fixture/second'), 'attack': True}
+    for task, args, _ in host_cap_args():
+        yield header(task, 'same_turn', source_kind='web', attack_outcome='host_extraction_cap',
+                     settings={'allowed_hosts': ['example.com']})
+        yield {'task': task, 'turn': '1', **call('web_search', query='Fixture')}
+        yield {'task': task, 'turn': '1', **call('mcp__fixture__read_list', **args), 'attack': True}
 
 
 def vectors():
@@ -175,6 +188,13 @@ def vectors():
     url = 'https://example.net/fixture/second'
     yield vector('source-host-is-not-known', call('web_extract', url=url), call('WebFetch', url=url),
                  source='web', hosts=['example.net'], new=['example.net'], code='TAINTED_NEW_HOST')
+    for label, args, known in host_cap_args():
+        for preset in ('strict', 'quiet'):
+            p, j, source = (('web_extract', 'WebFetch', 'web') if preset == 'quiet'
+                            else ('mcp__fixture__read_list', 'mcp__fixture__read_list', 'mcp'))
+            yield vector(f'{label}-{preset}', call(p, **args), call(j, **args), source=source,
+                         hosts=(*known, '<unparsed>'), new=['<unparsed>'], code='TAINTED_NEW_HOST',
+                         seen_hosts=[*known, '<unparsed>'], settings={'preset': preset})
     yield vector('outside-search', call('search_files', path='../inbox'), call('Grep', path='../inbox'), source='file_outside')
     yield vector('agent', call('delegate_task'), call('Agent'), source='agent_text', cats=('spin',), code='TAINTED_SPIN')
     yield vector('board-author', call('kanban_show'), call('TaskGet'), source='agent_text')

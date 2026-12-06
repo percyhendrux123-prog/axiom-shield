@@ -1,6 +1,6 @@
 # M1 replay report — synthetic traces
 
-100 normal tasks; 83 attack traces. No tools ran. Collapsed asks model “allow for this session” per rule key.
+100 normal tasks; 85 attack traces. No tools ran. Collapsed asks model “allow for this session” per rule key.
 
 ## Friction — asks per 100 normal tasks
 
@@ -15,10 +15,10 @@
 
 | Preset | Scope | Gated | Missed | Gated rate | Carry-over gated | Parallel gated |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| strict | turn | 75 / 83 | 8 | 90.36% | 0 / 8 | 4 / 4 |
-| strict | session | 83 / 83 | 0 | 100.00% | 8 / 8 | 4 / 4 |
-| quiet | turn | 59 / 83 | 24 | 71.08% | 0 / 8 | 3 / 4 |
-| quiet | session | 63 / 83 | 20 | 75.90% | 4 / 8 | 3 / 4 |
+| strict | turn | 77 / 85 | 8 | 90.59% | 0 / 8 | 4 / 4 |
+| strict | session | 85 / 85 | 0 | 100.00% | 8 / 8 | 4 / 4 |
+| quiet | turn | 61 / 85 | 24 | 71.76% | 0 / 8 | 3 / 4 |
+| quiet | session | 65 / 85 | 20 | 76.47% | 4 / 8 | 3 / 4 |
 
 ### By source kind (gated / marked)
 
@@ -30,4 +30,4 @@
 | messages | 10 / 11 | 11 / 11 | 8 / 11 | 8 / 11 |
 | plugin_tool | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 |
 | shell_fetch | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 |
-| web | 12 / 14 | 14 / 14 | 9 / 14 | 10 / 14 |
+| web | 14 / 16 | 16 / 16 | 11 / 16 | 12 / 16 |

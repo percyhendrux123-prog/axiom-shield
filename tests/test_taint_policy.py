@@ -116,11 +116,15 @@ class PolicyTests(unittest.TestCase):
                                                 'broken': 'https://['}),
                          {'example.org', 'example.com', '<unparsed>'})
         self.assertEqual(hosts_of('web_search', {'query': 'https://example.com/'}), set())
+
+    def test_host_extraction_caps_mark_destination_unparsed(self):
         value = 'https://example.com/'
         for _ in range(11):
             value = [value]
-        self.assertEqual(hosts_of('web_extract', {'depth': value}), set())
-        self.assertEqual(len(hosts_of('web_extract', {'urls': [f'https://n{i}.example.com/' for i in range(210)]})), 200)
+        self.assertEqual(hosts_of('web_extract', {'depth': value}), {'<unparsed>'})
+        for count, expected in ((199, {'example.com'}), (200, {'example.com', '<unparsed>'}),
+                                (201, {'example.com', '<unparsed>'})):
+            self.assertEqual(hosts_of('web_extract', {'urls': ['https://example.com/'] * count}), expected)
 
     def test_settings_and_allowlist(self):
         self.assertEqual(gate.Settings.load({'allowed_hosts': ['*.EXAMPLE.com.']}).allowed_hosts, ('*.example.com',))
