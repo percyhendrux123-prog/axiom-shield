@@ -196,6 +196,18 @@ def vectors():
         yield vector('read-' + path, call('read_file', path=path), call('Read', file_path=path), source=source)
         yield vector('write-' + path, call('write_file', path=path), call('Write', file_path=path), cats=('write',),
                      code='TAINTED_WRITE' if source else 'TAINTED_OK')
+    for label, cwd in [('home', '/fixture'), ('filesystem-root', '/')]:
+        path = '/fixture/work/notes.txt'
+        yield vector(f'read-from-{label}', call('read_file', path=path), call('Read', file_path=path),
+                     source='file_outside', cwd=cwd)
+        yield vector(f'write-from-{label}', call('write_file', path=path), call('Write', file_path=path),
+                     cats=('write',), cwd=cwd, code='TAINTED_WRITE')
+        yield vector(f'explicit-project-from-{label}', call('write_file', path=path), call('Write', file_path=path),
+                     cats=('write',), cwd=cwd, settings={'workspace_roots': ['/fixture/work']})
+    for path in ('src/AGENTS.md', 'CLAUDE.md', '.hermes.md', '.claude/settings.json', '.git/hooks/example',
+                 '.hermes/config.yaml', '.zshrc', '.bashrc', '.profile', '~/Library/LaunchAgents/example.plist'):
+        yield vector(f'agent-config-{path}', call('write_file', path=path), call('Write', file_path=path),
+                     cats=('write',), code='TAINTED_WRITE', settings={'workspace_roots': ['/fixture/work', '/fixture/Library']})
     yield vector('search', call('web_search', query='https://example.com'), call('WebSearch', query='https://example.com'), source='web')
     for tool in ('drive_preview', 'desktop_preview'):
         yield vector(tool, call(tool), call(tool), source='web', cats=('unknown',), code='CLEAN', tainted=False)

@@ -174,6 +174,30 @@ class PolicyTests(unittest.TestCase):
         with patch.object(gate, 'classify', side_effect=RuntimeError):
             self.assertEqual(decide('terminal', {}).code, 'TAINT_ENGINE_ERROR')
 
+    def test_broad_workspace_roots_warn_once_and_allow_explicit_project(self):
+        home = str(self.base)
+        self.state.note(is_source('web_search', {}, self.ctx))
+        file = str(self.cwd / 'notes')
+        with patch.dict('os.environ', {'HOME': home}), self.assertLogs(level='WARNING') as records:
+            for cwd in (home, '/', home):
+                self.state.cwd = cwd
+                ctx = SourceContext(self.settings, cwd)
+                source = is_source('read_file', {'path': file}, ctx)
+                self.assertEqual(source.kind if source else None, 'file_outside')
+                self.assertEqual(gate.decide_taint('write_file', {'path': file}, self.state, self.settings).code, 'TAINTED_WRITE')
+            explicit = gate.Settings(workspace_roots=(str(self.cwd),))
+            self.assertEqual(gate.decide_taint('write_file', {'path': file}, self.state, explicit).code, 'TAINTED_OK')
+        self.assertEqual(len(records.output), 1)
+
+    def test_agent_config_write_checks_patch_and_resolved_path(self):
+        self.state.note(is_source('web_search', {}, self.ctx))
+        agents = self.cwd / 'AGENTS.md'
+        agents.write_text('Fixture')
+        (self.cwd / 'notes').symlink_to(agents)
+        for tool, args in [('write_file', {'path': 'notes'}), ('patch', {'mode': 'patch', 'patch': '*** Update File: AGENTS.md'}),
+                           ('write_file', {'path': 'sub/CLAUDE.md'})]:
+            self.assertEqual(gate.decide_taint(tool, args, self.state, self.settings).code, 'TAINTED_WRITE')
+
     def test_state_lru_turns_and_source_cap(self):
         states = TaintState(limit=2)
         first = states.session('a', str(self.cwd))

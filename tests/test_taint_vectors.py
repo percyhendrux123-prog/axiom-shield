@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from axiom_shield.taint.gate import Settings, decide_taint
 from axiom_shield.taint.hosts import hosts_of
@@ -15,9 +16,9 @@ class SharedVectors(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 60)
         self.assertEqual(len({row['name'] for row in rows}), len(rows))
         for row in rows:
-            with self.subTest(row=row['name']):
+            with self.subTest(row=row['name']), patch.dict('os.environ', {'HOME': '/fixture'}):
                 settings = Settings.load(row.get('settings', {}))
-                state = TaintState().session('fixture', '/fixture/work')
+                state = TaintState().session('fixture', row.get('cwd', '/fixture/work'))
                 state.seen_hosts.update(row.get('seen_hosts', []))
                 ctx = SourceContext(settings, state.cwd)
                 if row.get('tainted', True):

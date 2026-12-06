@@ -3,9 +3,9 @@ import { makeStore, pinPaths, reviewPending, StoreError } from './lib/store.mjs'
 import { appendTaintLog, loadTaintSettings, makeTaintHooks } from './lib/taint.mjs'
 
 // Compose the host's file operations without exposing them to policy logic.
-function filesystem({ exists, read, stat, write, rename, remove }) {
-  async function statIfPresent(path) {
-    try { return await stat(path) }
+function filesystem({ exists, read, stat, lstat, write, rename, remove }) {
+  async function statIfPresent(path, lookup = stat) {
+    try { return await lookup(path) }
     catch (error) {
       if (/ failed: ENOENT$/.test(error?.message ?? '')) return undefined
       throw error
@@ -13,6 +13,7 @@ function filesystem({ exists, read, stat, write, rename, remove }) {
   }
   return {
     stat: statIfPresent,
+    lstat: path => statIfPresent(path, lstat),
     read: async path => {
       if (!(await exists(path))) return null
       const info = await statIfPresent(path)
@@ -42,6 +43,7 @@ function hookIo($) {
     ...filesystem({
       exists: path => $.fs.exists(path), read: path => $.fs.read(path),
       stat: path => $.fs.stat(path, { resolve: true }),
+      lstat: path => $.fs.stat(path, { resolve: false }),
       write: (path, data, init) => $.fs.write(path, data, init),
       rename: (from, to) => $.fs.rename(from, to), remove: (path, init) => $.fs.remove(path, init),
     }),

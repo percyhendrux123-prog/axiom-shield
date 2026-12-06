@@ -2,9 +2,9 @@
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-from ..vendor.standing_policy import classify, local_write
+from ..vendor.standing_policy import classify, local_write, patch_ops
 from .hosts import UNPARSED, hosts_of, normalize_host, quiet_fetch
-from .sources import shell_fetch
+from .sources import shell_fetch, workspace_roots
 
 PRIORITY = ("send", "spend", "scrub", "spin", "shell", "write", "unknown")
 SAFE = {"read", "local_write"}
@@ -59,13 +59,30 @@ def _known(host, state, settings):
 def _local(tool, args, state, settings):
     if tool not in {"write_file", "patch", "apply_patch"}:
         return False
-    for root in settings.workspace_roots or (state.cwd,):
-        try:
-            path = Path(state.cwd) / Path(root).expanduser()
-        except (OSError, RuntimeError, ValueError):
+    return any(local_write(args, root, state.cwd) for root in workspace_roots(settings.workspace_roots, state.cwd))
+
+
+AGENT_CONFIG_SEGMENTS = {"agents.md", "claude.md", ".hermes.md", ".claude", ".hermes", ".zshrc", ".bashrc", ".profile"}
+
+
+def _agent_config_write(args, cwd):
+    def protected(path, home):
+        parts = tuple(part.lower() for part in path.parts)
+        launch = tuple(part.lower() for part in (home / "Library/LaunchAgents").parts)
+        return (bool(AGENT_CONFIG_SEGMENTS.intersection(parts)) or (".git", "hooks") in zip(parts, parts[1:])
+                or parts[:len(launch)] == launch)
+
+    targets = [args.get("path", args.get("file_path")), *patch_ops(args.get("patch"))[0]]
+    home = Path.home()
+    for target in targets:
+        if not isinstance(target, str) or not target:
             continue
-        if local_write(args, path, state.cwd):
-            return True
+        try:
+            path = Path(cwd) / Path(target).expanduser()
+            if protected(path, home) or protected(path.resolve(), home.resolve()):
+                return True
+        except (OSError, RuntimeError, ValueError):
+            continue  # It cannot acquire local-write status if realpath cannot be verified.
     return False
 
 
@@ -92,7 +109,8 @@ def decide_taint(tool, args, state, settings):
     try:
         categories = classify(tool, args)
         effective = set(categories)
-        if "write" in categories and _local(tool, args, state, settings):
+        agent_config = "write" in categories and _agent_config_write(args, state.cwd)
+        if "write" in categories and not agent_config and _local(tool, args, state, settings):
             effective = effective - {"write"} | {"local_write"}
         hosts = tuple(sorted(hosts_of(tool, args)))
         ordered = tuple(sorted(categories))

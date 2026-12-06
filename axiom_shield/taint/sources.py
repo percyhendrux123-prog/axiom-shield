@@ -1,7 +1,9 @@
 """Pessimistic source detection. No untrusted text is stored in Source."""
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from functools import cache
 import json
+import logging
 from pathlib import Path
 import re
 
@@ -36,15 +38,26 @@ class SourceContext:
     provenance: tuple = None  # (M3 kind, registry server/toolset)
 
 
-def inside_any(path, roots, cwd):
+@cache
+def _warn_broad_workspace():
+    logging.getLogger(__name__).warning("Axiom Shield ignored a home or filesystem-root workspace; configure a project workspace_roots entry.")
+
+
+def workspace_roots(roots, cwd):
+    home = Path.home().resolve()
     for root in roots or (cwd,):
         try:
             resolved = (Path(cwd) / Path(root).expanduser()).resolve()
         except (OSError, RuntimeError, ValueError):
             continue
-        if inside(path, resolved, cwd):
-            return True
-    return False
+        if resolved == home or resolved == Path(resolved.anchor):
+            _warn_broad_workspace()
+            continue
+        yield resolved
+
+
+def inside_any(path, roots, cwd):
+    return any(inside(path, root, cwd) for root in workspace_roots(roots, cwd))
 
 
 def shell_fetch(args, roots, cwd):

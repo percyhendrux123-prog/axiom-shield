@@ -1963,6 +1963,482 @@
     }
   },
   {
+    "name": "read-from-home",
+    "hermes": {
+      "tool": "read_file",
+      "args": {
+        "path": "/fixture/work/notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Read",
+      "args": {
+        "file_path": "/fixture/work/notes.txt"
+      }
+    },
+    "cwd": "/fixture",
+    "expect": {
+      "source": "file_outside",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "write-from-home",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "/fixture/work/notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "/fixture/work/notes.txt"
+      }
+    },
+    "cwd": "/fixture",
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "explicit-project-from-home",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "/fixture/work/notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "/fixture/work/notes.txt"
+      }
+    },
+    "cwd": "/fixture",
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "read-from-filesystem-root",
+    "hermes": {
+      "tool": "read_file",
+      "args": {
+        "path": "/fixture/work/notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Read",
+      "args": {
+        "file_path": "/fixture/work/notes.txt"
+      }
+    },
+    "cwd": "/",
+    "expect": {
+      "source": "file_outside",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "write-from-filesystem-root",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "/fixture/work/notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "/fixture/work/notes.txt"
+      }
+    },
+    "cwd": "/",
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "explicit-project-from-filesystem-root",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "/fixture/work/notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "/fixture/work/notes.txt"
+      }
+    },
+    "cwd": "/",
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "agent-config-src/AGENTS.md",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "src/AGENTS.md"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "src/AGENTS.md"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-CLAUDE.md",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "CLAUDE.md"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "CLAUDE.md"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.hermes.md",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".hermes.md"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".hermes.md"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.claude/settings.json",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".claude/settings.json"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".claude/settings.json"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.git/hooks/example",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".git/hooks/example"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".git/hooks/example"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.hermes/config.yaml",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".hermes/config.yaml"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".hermes/config.yaml"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.zshrc",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".zshrc"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".zshrc"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.bashrc",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".bashrc"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".bashrc"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-.profile",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".profile"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".profile"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "agent-config-~/Library/LaunchAgents/example.plist",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "~/Library/LaunchAgents/example.plist"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "~/Library/LaunchAgents/example.plist"
+      }
+    },
+    "settings": {
+      "workspace_roots": [
+        "/fixture/work",
+        "/fixture/Library"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
     "name": "search",
     "hermes": {
       "tool": "web_search",

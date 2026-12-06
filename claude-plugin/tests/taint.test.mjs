@@ -21,8 +21,10 @@ function fixture(options = {}) {
     fs: {
       exists: async path => files.has(path),
       stat: async (path, init) => {
-        assert.deepEqual(init, { resolve: true })
+        assert.equal(typeof init?.resolve, 'boolean')
         if (path === pinDir || path === '/fixture/work') return { kind: 'dir', realPath: path }
+        if (path === '/fixture/work/dangling' && !init.resolve) return { kind: 'link', isLink: true, realPath: path }
+        if (path === '/fixture/work/config-link') return { kind: 'file', realPath: '/fixture/work/AGENTS.md', isLink: true }
         if (path === '/fixture/work/link') return { kind: 'file', realPath: '/fixture/outside', isLink: true }
         if (path === '/fixture/work/notes' || path === '/fixture/outside' || files.has(path)) return { kind: 'file', realPath: path }
         throw new Error('fs.stat failed: ENOENT')
@@ -200,7 +202,7 @@ test('every shared vector matches the same decision and provenance on both hosts
   assert.equal(new Set(rows.map(row => row.name)).size, rows.length)
   for (const row of rows) {
     const { tool, args, isReadOnly } = row.claude
-    const ctx = { settings: loadTaintSettings(row.settings ?? {}), cwd: '/fixture/work', home: '/fixture',
+    const ctx = { settings: loadTaintSettings(row.settings ?? {}), cwd: row.cwd ?? '/fixture/work', home: '/fixture',
       realPath: path => path.startsWith('/') ? new URL(path, 'https://example.com').pathname : undefined }
     const state = { seen_hosts: new Set(row.seen_hosts), sources_total: row.tainted === false ? 0 : 1,
       sources: [{ kind: 'web', tool: 'WebSearch' }] }
@@ -208,6 +210,17 @@ test('every shared vector matches the same decision and provenance on both hosts
     const result = { categories, new_hosts, action, code, source: await sourceKind(tool, args, ctx), hosts: hostsOf(tool, args) }
     assert.deepEqual(result, row.expect, row.name)
   }
+})
+
+test('new workspace writes resolve the parent but do not treat missing links as new files', async () => {
+  const f = fixture()
+  await f.call(web)
+  const write = file_path => ({ tool: 'Write', input: { file_path }, sessionId: 'fixture' })
+  assert.equal((await f.check(write('new.md'))).decision, 'allow')
+  assert.equal((await f.check(write('dangling'))).decision, 'ask')
+  assert.equal((await f.check(write('config-link'))).decision, 'ask')
+  assert.equal((await f.check(write('CLAUDE.md'))).decision, 'ask')
+  assert.equal((await f.check(write('../new.md'))).decision, 'ask')
 })
 
 test('Kanban trust clears only after a known shape and trusted authors', async () => {

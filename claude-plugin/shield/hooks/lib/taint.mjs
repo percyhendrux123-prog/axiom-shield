@@ -117,19 +117,45 @@ function absolute(path, ctx) {
   if (typeof path !== 'string' || !path || path.includes('\0')) return null
   if (path === '~' || path.startsWith('~/')) return ctx.home ? ctx.home + path.slice(1) : null
   if (path.startsWith('~')) return null
-  return path.startsWith('/') ? path : `${ctx.cwd}/${path}`
+  return path.startsWith('/') ? path : `${ctx.cwd?.replace(/\/+$/, '')}/${path}`
+}
+
+let warnedBroadWorkspace = false
+async function insideResolvedWorkspace(real, ctx) {
+  const home = ctx.home && (await ctx.realPath(ctx.home) ?? ctx.home).replace(/\/+$/, '')
+  for (const item of ctx.settings.workspace_roots.length ? ctx.settings.workspace_roots : [ctx.cwd]) {
+    const candidate = absolute(item, ctx)
+    const root = candidate && (await ctx.realPath(candidate))?.replace(/\/+$/, '')
+    if (root === '' || (home && root?.toLowerCase() === home.toLowerCase())) {
+      if (!warnedBroadWorkspace) {
+        warnedBroadWorkspace = true
+        console.warn('Axiom Shield ignored a home or filesystem-root workspace; configure a project workspace_roots entry.')
+      }
+    } else if (isInside(real, root)) return true
+  }
+  return false
 }
 
 async function insideWorkspace(path, ctx) {
   const effective = absolute(path, ctx)
-  if (!effective) return false
-  const real = await ctx.realPath(effective)
-  if (!real) return false
-  for (const item of ctx.settings.workspace_roots.length ? ctx.settings.workspace_roots : [ctx.cwd]) {
-    const root = absolute(item, ctx)
-    if (root && isInside(real, await ctx.realPath(root))) return true
-  }
-  return false
+  return insideResolvedWorkspace(effective && await ctx.realPath(effective), ctx)
+}
+
+const configSegments = new Set(['agents.md', 'claude.md', '.hermes.md', '.claude', '.hermes', '.zshrc', '.bashrc', '.profile'])
+function agentConfigPath(path, home) {
+  if (!path) return false
+  const parts = path.toLowerCase().split('/').filter(Boolean)
+  return parts.some((part, i) => configSegments.has(part) || (part === '.git' && parts[i + 1] === 'hooks')) ||
+    Boolean(home && isInside('/' + parts.join('/'), `${home.toLowerCase().replace(/\/+$/, '')}/library/launchagents`))
+}
+
+async function writeTarget(path, ctx) {
+  const effective = absolute(path, ctx)
+  if (!effective) return { config: false }
+  if (agentConfigPath(effective, ctx.home)) return { config: true }
+  const real = await ctx.realPath(effective) ?? await ctx.newFilePath?.(effective)
+  const home = ctx.home && (await ctx.realPath(ctx.home) ?? ctx.home)
+  return { real, config: agentConfigPath(real, home) }
 }
 
 async function shellFetch(args, ctx) {
@@ -218,7 +244,8 @@ export async function decideTaint(tool, args, state, ctx, isReadOnly) {
     categories = [...classified.categories].sort()
     if (categories.some(c => !safe.has(c) && !priority.includes(c))) return engineError([])
     effective = [...categories]
-    if (effective.includes('write') && await insideWorkspace(classified.writePath, ctx)) effective = effective.map(c => c === 'write' ? 'local_write' : c)
+    const write = effective.includes('write') ? await writeTarget(classified.writePath, ctx) : null
+    if (write && !write.config && await insideResolvedWorkspace(write.real, ctx)) effective = effective.map(c => c === 'write' ? 'local_write' : c)
     const hosts = hostsOf(tool, args)
     if (!state.sources_total) return { action: 'allow', code: 'CLEAN', categories, new_hosts: [], hosts }
     const known = host => host !== UNPARSED && (state.seen_hosts.has(host) || ctx.settings.allowed_hosts.some(item =>
@@ -280,6 +307,13 @@ export function makeTaintHooks(settings, append) {
     return { cwd: state.cwd, home: await io.home(), settings, provider: e.provider,
       realPath: async path => {
         try { return (await io.stat(path))?.realPath } catch { return undefined }
+      },
+      newFilePath: async path => {
+        const boundary = path.lastIndexOf('/'), name = path.slice(boundary + 1)
+        if (!name || name === '.' || name === '..' || await io.lstat(path)) return undefined
+        const parent = await io.stat(path.slice(0, boundary) || '/')
+        if (parent?.kind === 'dir' && parent.realPath) return `${parent.realPath.replace(/\/+$/, '')}/${name}`
+        return undefined
       } }
   }
   async function note(state, kind, tool, args) {
