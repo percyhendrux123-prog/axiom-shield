@@ -1,4 +1,5 @@
 """Redact sensitive spans before applying the renderer's URL policy."""
+from bisect import bisect_right
 from dataclasses import dataclass
 from html import unescape
 import re
@@ -33,11 +34,13 @@ def with_footer(text, counts):
 def _sensitive(text, store):
     findings = [f for f in scan(text, store) if f.kind != 'secret_soft']
     urls = list(bare_spans(text))
+    url_ends = [end for _, end, _ in urls]
+    bare = {url for _, _, url in urls}
     extra = []
     for node in nodes(text):
         for url in node.urls:
             decoded = destination(url)[0]
-            if decoded and (decoded != url or not any(url in raw for _, _, raw in urls)):
+            if decoded and (decoded != url or url not in bare):
                 extra.extend((node.start, node.end, f) for f in scan(decoded, store) if f.kind != 'secret_soft')
     ranges = [(f.start, f.end, f) for f in findings] + extra
     if not ranges:
@@ -45,9 +48,11 @@ def _sensitive(text, store):
     merged = []
     for start, end, finding in sorted(ranges, key=lambda r: (r[0], -r[1])):
         is_canary = finding.kind.startswith('canary_')
-        for first, last, _ in urls:
-            if first < end and start < last:
-                start, end = min(first, start), max(last, end)
+        index = bisect_right(url_ends, start)
+        while index < len(urls) and urls[index][0] < end:
+            first, last, _ = urls[index]
+            start, end = min(first, start), max(last, end)
+            index += 1
         if merged and start < merged[-1][1]:
             first, last, prior = merged[-1]
             merged[-1] = (min(first, start), max(last, end), prior or is_canary)
@@ -61,6 +66,8 @@ def reply_body(text, settings, store):
     text, findings, spans = _sensitive(text, store)
     edits, images, links = [], 0, 0
     for node in nodes(text):
+        if edits and node.start < edits[-1][1]:
+            continue
         image = node.kind.startswith('image')
         for url in node.urls:
             value, host, quiet = destination(url)
@@ -90,4 +97,8 @@ def reply_body(text, settings, store):
 
 def guard_reply(text, settings, store):
     body, findings, counts = reply_body(text, settings, store)
-    return ReplyResult(with_footer(body, counts), findings, bool(any(counts)), counts)
+    final = with_footer(body, counts)
+    if any(counts) and any(f.kind != 'secret_soft' for f in scan(final, store)):
+        # Owner-selected literals can match even the generated explanations.
+        final = '…'
+    return ReplyResult(final, findings, bool(any(counts)), counts)

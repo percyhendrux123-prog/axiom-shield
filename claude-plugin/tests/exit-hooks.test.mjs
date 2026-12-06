@@ -40,7 +40,7 @@ export function fixture(options = {}) {
   }
   register(on, { pin_dir: pins, workspace_roots: [workspace], ...options })
   const fire = (name, e, accept = value => value) => callbacks.get(name)(host, e, accept)
-  return { host, files, alerts, callbacks, fire }
+  return { host, files, alerts, callbacks, fire, on }
 }
 
 const event = (tool, input, toolCallId = 'fixture') => ({ tool, input, toolCallId, sessionId: 'fixture' })
@@ -95,4 +95,49 @@ test('turn step holds newline-split canaries, late definitions and text beyond 4
   const [hidden, failed] = await step(f, [{ kind: 'text', index: 0, text: 'q'.repeat(2 ** 20 + 1) }], { answer: text })
   assert.equal(hidden[0].text, WITHHELD)
   assert.equal(failed.answer, WITHHELD)
+})
+
+test('the held stream preserves distinct block indices and non-text event order', async () => {
+  const f = fixture({ modules: ['exit'] })
+  const chunks = [{ kind: 'text', index: 0, text: 'first paragraph' }, { kind: 'tool', name: 'fixture' },
+    { kind: 'thinking', index: 1, thinking: 'synthetic reasoning' }, { kind: 'text', index: 2, text: '\nAfter that' }, { kind: 'stop' }]
+  const [out] = await step(f, chunks, { answer: 'first paragraph\nAfter that' })
+  assert.deepEqual(out, chunks)
+})
+
+test('safe fallback retains canary directory and rejects explicitly non-private data', async () => {
+  const f = fixture({ modules: ['exit'], taint_scope: 'bad', canary_dir: '/fixture/work' })
+  for (const name of ['canary.key', 'canaries.json']) {
+    f.files.set(`/fixture/work/${name}`, f.files.get(`/fixture/pins/${name}`))
+    f.files.delete(`/fixture/pins/${name}`)
+  }
+  assert.match((await f.fire('tool.call', event('Bash', { command: marker }))).deny, /planted canary/)
+  f.files.get('/fixture/work/canaries.json').mode = 0o644
+  const read = f.host.fs.read
+  f.host.fs.read = (path, opts) => {
+    assert.notEqual(path, '/fixture/work/canaries.json', 'must check file mode before reading it')
+    return read(path, opts)
+  }
+  assert.match((await f.fire('tool.call', event('Bash', { command: 'ls' }))).deny, /EXIT_ENGINE_ERROR/)
+})
+
+test('independent mod instances serialize concurrent private audit writes', async () => {
+  const f = fixture({ modules: ['exit'] }), other = fixture({ modules: ['exit'] })
+  const write = f.host.fs.write, text = [{ kind: 'text', index: 0, text: marker }]
+  let locked, release
+  const ready = new Promise(resolve => { locked = resolve }), barrier = new Promise(resolve => { release = resolve })
+  f.host.fs.write = async (path, ...args) => {
+    const result = await write(path, ...args)
+    if (path.endsWith('/.mod-lock') && result.isSet) { locked(); await barrier }
+    return result
+  }
+  other.host.fs = f.host.fs
+  const one = step(f, text, { answer: marker }, { sessionId: 'fixture-one' })
+  await ready
+  const two = step(other, text, { answer: marker }, { sessionId: 'fixture-two' })
+  await new Promise(resolve => setImmediate(resolve))
+  release()
+  await Promise.all([one, two])
+  const audit = f.files.get('/fixture/pins/exit.log').value.trim().split('\n').map(JSON.parse)
+  assert.deepEqual(audit.map(row => row.session).sort(), ['fixture-one', 'fixture-two'])
 })

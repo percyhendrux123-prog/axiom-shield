@@ -10,12 +10,13 @@ _REMOTE = r'(?:(?:https?|ftp|wss?):)?[/\\]{2}'
 REMOTE = re.compile('^' + _REMOTE, re.I | re.ASCII)
 URL = re.compile(r'(?<![\w:/])' + _REMOTE + r'''[^\s<>"'`]+''', re.I | re.ASCII)
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)')
+LIST = re.compile(r'^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+')
 TICKS = re.compile(r'(?<!`)`+(?!`)')
 TAG = re.compile(r'''<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
 ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
 REFERENCE = re.compile(r'''^ {0,3}(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)(?:[^\n]*)''', re.M)
 USE = re.compile(r'(!?)\[([^\]\n]*)\](?:[ \t]*\[([^\]\n]*)\])?')
-INLINE = re.compile(r'(!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\(', re.ASCII)
+INLINE = re.compile(r'(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())', re.ASCII)
 AUTO = re.compile('<(' + _REMOTE + r'[^<>\s]+)>', re.I | re.ASCII)
 CLOSE_ANCHOR = re.compile(r'</a\s*>', re.I | re.ASCII)
 CONTROL = re.compile(r'[\t\r\n]')
@@ -54,16 +55,26 @@ def destination(value):
 
 def _code(text):
     ranges, start, fence, offset = [], 0, '', 0
+    paragraph = listing = indent = False
     for line in text.splitlines(keepends=True):
         mark = FENCE.match(line)
         if fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not mark[2].strip():
                 ranges.append((start, offset + len(line)))
                 fence = ''
+                paragraph = indent = False
         elif mark:
             start, fence = offset, mark[1]
+        elif not line.strip():
+            paragraph = False
         elif line.startswith(('    ', '\t')):
-            ranges.append((offset, offset + len(line)))
+            if not listing and (indent or not paragraph):
+                ranges.append((offset, offset + len(line)))
+                indent = True
+        else:
+            indent = False
+            listing = bool(LIST.match(line)) or (listing and line.startswith(' '))
+            paragraph = True
         offset += len(line)
     if fence:
         ranges.append((start, len(text)))
@@ -118,8 +129,8 @@ def _inline(text, start):
                 break
             pos += 1
         last = pos
-    tail = re.match(r'''\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*?\))\s*)?\)''', text[pos:])
-    if tail is None or first == last:
+    tail = re.match(r'''\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)''', text[pos:])
+    if tail is None or re.search(r'\r?\n[ \t]*\r?\n', tail[0]) or first == last:
         return None
     return pos + tail.end(), text[first:last]
 
@@ -155,12 +166,12 @@ def nodes(text):
     candidates = []
     image_refs = {_ref(m[3] or m[2]) for m in USE.finditer(visible) if m[1]}
     for m in REFERENCE.finditer(visible):
-        candidates.append(Node(m.start(), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=m[1].split(':', 1)[0]))
+        candidates.append(Node(m.start(), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=f'[{m[2]}]'))
     for m in INLINE.finditer(visible):
-        parsed = _inline(text, m.end())
+        parsed = _inline(text, m.end(1))
         if parsed:
             end, url = parsed
-            candidates.append(Node(m.start(), end, 'image' if m[1] else 'link', (url,), m[2]))
+            candidates.append(Node(m.start(), end, 'image' if m[2] else 'link', (url,), m[3]))
     for m in TAG.finditer(visible):
         tag = m[1].lower()
         urls = []
@@ -177,8 +188,12 @@ def nodes(text):
             candidates.append(Node(m.start(), close.end() if close else m.end(), 'link' if tag == 'a' else 'image', tuple(urls), label))
     candidates.extend(Node(m.start(), m.end(), 'bare', (m[1],)) for m in AUTO.finditer(visible))
     candidates.extend(Node(start, end, 'bare', (value,)) for start, end, value in bare_spans(visible))
-    end = 0
+    structured_end = bare_end = 0
     for node in sorted(candidates, key=lambda n: (n.start, -n.end)):
-        if node.start >= end:
-            yield node
-            end = node.end
+        if node.kind == 'bare':
+            if node.start < max(structured_end, bare_end):
+                continue
+            bare_end = node.end
+        else:
+            structured_end = max(structured_end, node.end)
+        yield node

@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 import re
+from types import SimpleNamespace
 
-from ..taint.gate import Settings as TaintSettings, _local
+from ..taint.gate import _local
 from ..taint.hosts import UNPARSED, hosts_of, normalize_host
 from ..vendor.standing_policy import READ_TOOLS, classify
 from .args import scan_args
@@ -78,18 +79,11 @@ def decide_exit(tool, args, settings, store, *, cwd='/fixture/work', native=True
     local = False
     try:
         categories = classify(tool, args)
-        from types import SimpleNamespace
         local_write = native and categories == {'write'} and _local(tool, args, SimpleNamespace(cwd=cwd), settings)
-        read = native and tool in READ_TOOLS and categories == {'read'}
-        local = local_write or read
+        local_read = native and tool in READ_TOOLS and categories == {'read'} and tool not in {'web_search', 'web_extract', 'vision_analyze'}
+        local = local_write or local_read
         if store_error:
-            return engine_error(local and tool not in {'web_search', 'web_extract', 'vision_analyze'})
-        if read and tool not in {'web_search', 'web_extract', 'vision_analyze'}:
-            # A URL in literal file search text does not make read_file a network tool;
-            # the hard-secret branch below still uses Standing's host context.
-            local_read = True
-        else:
-            local_read = False
+            return engine_error(local)
         findings = tuple(scan_args(tool, args, settings, store))
         hosts = tuple(sorted(hosts_of(tool, args)))
         if not findings:
@@ -117,4 +111,4 @@ def decide_exit(tool, args, settings, store, *, cwd='/fixture/work', native=True
                    f'{detail} and it would leave this machine via {name}. Nothing was sent.')
         return ExitDecision(action, code, findings, message, safe_hosts)
     except Exception:
-        return engine_error(local and tool not in {'web_search', 'web_extract', 'vision_analyze'})
+        return engine_error(local)

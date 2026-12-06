@@ -32,10 +32,15 @@ class View:
             return start, end
         return self.offsets[start][0], self.offsets[end - 1][1]
 
-    def project(self, name, pattern):
-        chars = list(re.finditer(pattern, self.text))
-        return View(name, ''.join(m[0].lower() for m in chars),
-                    None if self.whole else tuple(self.span(*m.span()) for m in chars), self.whole)
+    def project(self, name, keep):
+        parts, offsets = [], []
+        for index, point in enumerate(self.text):
+            for char in point.lower():
+                if keep(char):
+                    parts.append(char)
+                    if self.whole is None:
+                        offsets.append(self.span(index, index + 1))
+        return View(name, ''.join(parts), tuple(offsets) if self.whole is None else None, self.whole)
 
 
 @dataclass(frozen=True)
@@ -115,8 +120,9 @@ def _runs(text):
         start = path.start(1)
         for match in re.finditer(r'(?:^|/)([A-Za-z0-9+/_-]{16,}={0,2})', path[1]):
             yield start + match.start(1), start + match.end(1), match[1], 'base64'
-        for match in re.finditer(r'(?:^|/)([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])', path[1]):
-            yield start + match.start(1), start + match.end(1), match[1], 'base64'
+    # Local paths and nested argument fragments can carry the same transport.
+    for match in re.finditer(r'/([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])', text):
+        yield match.start(1), match.end(1), match[1], 'base64'
     yield from ((m.start(), m.end(), m[0], 'hex') for m in HEX.finditer(text) if len(m[0]) % 2 == 0)
 
 
@@ -144,7 +150,7 @@ def views(text, *, json_views=True):
             if not found:
                 found.append(view)
             return
-        if len(view.text.encode('utf-8')) > LIMIT or len(found) >= MAX_VIEWS:
+        if len(view.text.encode('utf-8')) > LIMIT:
             raise ScanError('Exit inspection view limit')
         for seed in (view, _normalize(view)):
             current = seed

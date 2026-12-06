@@ -117,3 +117,20 @@ class ExitHookTests(unittest.TestCase):
         self.assertEqual(json.loads(output.read_text())['code'], 'EXIT_CANARY')
         self.assertNotIn(MARKER, output.read_text())
         self.assertTrue(ExitLog(self.pins).lines())
+
+    def test_invalid_shared_config_preserves_canary_location(self):
+        source = self.seed(self.workspace / 'owner')
+        with self.assertLogs(level='WARNING') as warnings:
+            hooks = self.host(taint_scope='bad', canary_dir=str(source.path.parent))
+        self.assertEqual(len(warnings.output), 1)
+        self.assertEqual(self.pre(hooks, 'terminal', {'command': MARKER})['action'], 'block')
+
+    def test_local_canary_hostname_is_never_written_to_taint_log(self):
+        self.seed()
+        hooks = self.host()
+        self.pre(hooks, 'web_search')
+        host = MARKER.lower() + '.example.net'
+        args = {'path': 'fixture.txt', 'content': 'https://' + host + '/fixture'}
+        self.assertEqual(self.pre(hooks, 'write_file', args)['action'], 'approve')
+        self.assertNotIn(host, (self.pins / 'taint.log').read_text())
+        self.assertNotIn(host, (self.pins / 'exit.log').read_text())

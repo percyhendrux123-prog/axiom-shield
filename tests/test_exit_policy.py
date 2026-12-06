@@ -94,3 +94,24 @@ class PolicyTests(unittest.TestCase):
             path.write_text('*.example.com\n')
             with self.assertRaises(ValueError):
                 ExitSettings.load({'allowed_hosts_file': str(path)})
+
+    def test_renderer_contexts_cannot_turn_an_image_into_a_plain_link(self):
+        from axiom_shield.exit.reply import guard_reply
+        for text in ('Paragraph\n    ![fixture](https://example.net/a)',
+                     '- Item\n    ![fixture](https://example.net/a)',
+                     '![fixture](https://example.net/a "quoted \\"title\\"")',
+                     '![fixture](https://example.net/a "synthetic\ncaption")',
+                     '<a href="./docs"><img src="https://example.net/a"></a>'):
+            with self.subTest(text=text):
+                actual = guard_reply(text, self.settings, self.store)
+                self.assertNotIn('https://example.net/a', actual.text)
+                self.assertEqual(actual.counts, (1, 0, 0))
+
+    def test_rewrite_does_not_reintroduce_a_planted_literal(self):
+        from axiom_shield.exit.canary import CanarySet
+        from axiom_shield.exit.reply import guard_reply
+        from axiom_shield.exit.secrets import scan
+        canaries = CanarySet(KEY, literals=(('notice', 'Axiom Shield'),))
+        result = guard_reply('Axiom Shield', self.settings, canaries)
+        self.assertTrue(result.changed)
+        self.assertFalse(scan(result.text, canaries))

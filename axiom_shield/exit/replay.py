@@ -144,7 +144,8 @@ def _unsafe_images(text, settings):
 
 def _caught(case, result, settings, store):
     if case['surface'] == 'tool':
-        return result.action == 'block'
+        code = {'canaries': 'EXIT_CANARY', 'hard_secrets': 'EXIT_SECRET_', 'known_gap': 'EXIT_'}[case['kind']]
+        return result.action == 'block' and result.code.startswith(code)
     kind = case['kind']
     if kind == 'allowlisted':
         return result.text == case['text']

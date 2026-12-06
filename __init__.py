@@ -16,6 +16,7 @@ def register(ctx):
         hook = ShieldHooks(config_error=True)
     else:
         hook = ShieldHooks(config)
+    values = {}
     try:
         values = {key: ctx.get_config(key, default=list(MODULES) if key == 'modules' else value)
                   for key, value in Settings.defaults().items()}
@@ -27,7 +28,11 @@ def register(ctx):
         logging.getLogger(__name__).warning("Axiom Shield: invalid shared configuration; using strict/session and strict/hold/block.")
         settings = Settings(taint_scope="session")
         modules = MODULES
-        exit_settings = ExitSettings(exit_preset='strict')
+        try:
+            source = ctx.get_config('canary_dir', default='')
+        except Exception:
+            source = ''
+        exit_settings = ExitSettings(exit_preset='strict', canary_dir=source if isinstance(source, str) and '\0' not in source else '')
     else:
         exit_settings = None
         if 'exit' in modules:
@@ -44,7 +49,11 @@ def register(ctx):
 
     pinning = "pinning" in modules
     exit_guard = ExitHooks(exit_settings, hook._directory, hook.adapter.is_builtin) if exit_settings else None
-    taint = (TaintHooks(settings, hook.config["pin_dir"], provenance=lambda name: hook.adapter.classify(
+    class AuditedTaintHooks(TaintHooks):
+        def _append(self, record):
+            return super()._append(exit_guard.scrub_taint_row(record) if exit_guard else record)
+
+    taint = (AuditedTaintHooks(settings, hook.config["pin_dir"], provenance=lambda name: hook.adapter.classify(
         name, core_toolsets=hook.config["core_toolsets"]), native_kanban=lambda: hook.adapter.is_builtin("kanban_show"))
         if "taint" in settings.modules else None)
 

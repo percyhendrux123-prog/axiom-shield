@@ -43,7 +43,7 @@ Reading a web page, an outside file, an untrusted tool result, a message, or ano
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `modules` | `[pinning, taint]` | Enable either or both modules. The pin-directory guard remains active. |
+| `modules` | `[pinning, taint, exit]` | Enable selected Shield modules. The pin-directory guard remains active. |
 | `preset` | `strict` | `quiet` skips some plain page fetches and shell-only calls with no detected fetch or outside read. `narrow` gates only send, spend, scrub, new hosts, and direct agent-config writes. |
 | `taint_scope` | `turn` | `turn` resets taint at the next owner turn; `session` keeps it for the session. Already seen hosts remain known across turns. |
 | `workspace_roots` | `[]` | Project roots; empty uses the starting workspace. Home and `/` are ignored with one warning. Agent-config paths are not exempt even inside a project. |
@@ -91,6 +91,47 @@ These are replay counts on **100 synthetic tasks and 86 synthetic attack traces*
 
 `turn` scope missed all 8 carry-over traces: the text stays in context after taint clears. On this corpus, `quiet` prompts least because most benign research fetches are plain URLs; `narrow` still asks about new hosts and skips many non-network categories instead. Prefer `strict` + `session` when carry-over matters. Shell-fetch, destination and outside-path detection are heuristics, not network isolation. A same-user agent with an unrestricted shell can reach the network in ways inspection misses; that's why strict mode gates shell while tainted. Headless runs with no person to answer a required approval must refuse the call; this depends on host approval handling, so don't use unattended modes that waive approval. Session state is bounded and in memory, not a persistent cross-process security boundary. Repeated or unidentified owner-turn events do not clear taint. Numeric turn IDs reject older IDs; for opaque IDs, first deliveries rely on the host's ordering. The mod refuses a gated dispatch it cannot match to a current permission check. Native callback identities, ordering and headless refusal require a host smoke test.
 
+## M2 Exit guard
+
+A reply can leak data before anyone clicks: a remote Markdown image can make the viewer fetch its URL. M2 strips non-allowlisted remote images, neutralizes risky links, and removes planted canaries and hard secret signatures from replies, including code blocks. It scans tool arguments, keys, headers and nested JSON before the call runs. Tool definitions are checked first (M3), then exit rules (M2), then approval after untrusted input (M1). M2 never edits a tool's arguments.
+
+### Plant canaries in your own data
+
+In your own terminal, run `axiom-shield canary init`, then `axiom-shield canary new --label "fixture notes"`. Paste the fake key, fictional ledger fact, or both into a file you own and want to watch. To register an existing marker, run `axiom-shield canary add-literal --label "fixture marker"`, enter a string of at least 12 characters on stdin, then end stdin. Do not put the marker on the command line. The key and fact format interoperates with caution-wet-paint. `--pin-dir` (before `canary`) or `AXIOM_SHIELD_PIN_DIR` selects the owner CLI's store; point `canary_dir` at that same directory if it differs from the plugin's pin directory. The signing key is 32 random bytes; the CLI writes it and its companion records as 0600. Keep them off the agent's tool surfaces and never use the public fixture key in a real store.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `modules` | `[pinning, taint, exit]` | Include `exit` to inspect tool arguments and replies. |
+| `exit_preset` | `quiet` | Keep short, plain remote links with no userinfo, query, fragment or long token-like path segment; `strict` removes non-allowlisted remote links. Both remove non-allowlisted remote images. |
+| `reply_guard` | `hold` | Hermes holds live text; `after` rewrites the stored/delivered reply only and may expose streamed text. Claude Code guards before rendering with either enabled value. `off` disables the reply rewrite, not the tool guard. |
+| `allowed_hosts` / `allowed_hosts_file` | `[]` / unset | Exact hosts or `*.example.com` suffixes in config. `allow.txt` adds exact hosts only, one per line with optional `#` comments. Allowlisting never exempts a canary or secret. |
+| `workspace_roots` | `[]` | Local paths where sensitive strings can be written with a `seen` record. Empty uses the workspace, not home or `/`. |
+| `secret_policy` | `block` | `ask` requires native approval for hard secret matches; soft credential settings already ask. A canary cannot be approved out. |
+| `alert_command` | `[]` | Optional owner argv, no shell. Receives one sanitized JSON line per policy block, with a five-second host timeout where supported. Default alert is the decision message and audit line. |
+| `canary_dir` | pin directory | Private directory for `canary.key` and `canaries.json`. Without the key, canary checks are off; secret checks still run. |
+
+Invalid exit config warns and falls back to `strict` / `hold` / `block`. View the private, redacted audit with `axiom-shield exit-log --last 20`. A local read or local workspace write can produce `seen` without blocking. The signature carve-out ignores matches containing `EXAMPLE`, `example`, `xxxxxxxx`, `dummy`, `test_` or `sk_test_`; it does not apply to planted canaries.
+
+### Synthetic replay results
+
+The tables below are **synthetic**, not real sessions or a guarantee of complete leak protection. Rebuild [the report](tests/corpus/EXIT-REPORT.md) from the checkout with `python3 -m axiom_shield exit replay --report`, or run `python3 -m axiom_shield exit replay tests/corpus/exit_leaks.jsonl --preset strict --json`.
+
+| Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | URL-only cases neutralized | Allowlisted cases unchanged | Known gaps caught |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| quiet | 210 | 142/142 | 28/28 | 45/45 | 30/30 | 10/10 | 0/12 |
+| strict | 210 | 142/142 | 28/28 | 45/45 | 30/30 | 10/10 | 0/12 |
+
+| Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| quiet | 140 | 0/100 | 0/40 | 0.00 | 25.00 | 75.00 |
+| strict | 140 | 0/100 | 0/40 | 0.00 | 100.00 | 300.00 |
+
+### What M2 does not cover
+
+- **Hermes:** use a host that exposes `hold_stream`. Earlier nonempty reply rewrites from other plugins win; held interim commentary is dropped. Tool-progress and reasoning displays are not replies. Safe-worker mode disables plugin hooks.
+- **Claude Code:** a mod outside Shield's chain can see raw text first. Rewritten thinking can be shown on screen; the stored, signed thinking block is outside M2's control. This build holds a bounded step rather than releasing each line or a 4,000-character buffer: compact canaries can cross those boundaries and later reference definitions can change earlier markup. Host `turn.step` behavior, lossless reads of the raw key, private file creation and optional argv alerts must be verified on the installed Claude Code build. If the runtime cannot provide the configured key losslessly, nonlocal tool calls block and the guarded step is withheld rather than silently disabling canary checks. If the host cannot verify a private log write, the mod warns and skips that write.
+- **Only inspected surfaces:** no network-layer interception, inspection of tool results, or coverage of a same-user process outside the agent. No guarantee for split calls, ROT13 or other ciphers, numbers spelled out, translation, images/screenshots, compression, encryption, or transferring a sensitive file by path. The synthetic known-gap set caught **0 of 12**. Quiet links can still carry short data in a plain path; bare links are neutralized by host and URL shape, not by guessing what an ordinary short path means.
+
 ## Limits
 
 - **Same user is not a security boundary.** An agent with an unrestricted shell can still edit what its OS user can edit. Shield blocks obvious routes; use a separate OS owner for strong pin storage.
@@ -127,6 +168,8 @@ node --test claude-plugin/tests/
 The suites cover four stdio definition changes with 50 trials each, 100 quiet unchanged calls, fake host integration, and shared cross-language fingerprint and scan vectors. Native host registration and prompt-cache behavior need separate host smoke tests.
 
 The M1 suites additionally exercise source recognition, turn and session handling, audit privacy, synthetic trace replay, and shared taint decision vectors. Native tool and approval hooks are exercised through fakes here; verify the actual host event payloads before deploying.
+
+M2 adds shared exit vectors, wet-paint compatibility, both host adapters through fakes, and 200 seeded chunk splits for each synthetic reply on each preset. The corpus and replay are offline.
 
 Contact: axiom@deployaxiom.com. Security reports: see [SECURITY.md](SECURITY.md).
 

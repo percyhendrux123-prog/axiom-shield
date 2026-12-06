@@ -96,3 +96,15 @@ class ScanTests(unittest.TestCase):
             store.key_path.chmod(0o644)
             with self.assertRaises(ValueError):
                 store.load()
+
+    def test_relative_path_and_normalized_literal_preserve_spans(self):
+        from axiom_shield.exit.canary import CanarySet
+        from axiom_shield.exit.secrets import scan
+        encoded = base64.urlsafe_b64encode(FIRST['canary_key'].encode()).decode().rstrip('=')
+        text = f'./fixtures/{encoded}.png'
+        self.assertTrue(any(text[f.start:f.end] == encoded for f in scan(text, self.store)))
+        literal = '春夏秋冬神海天山風雨雪川'
+        word = quote(literal)
+        text = f'Before {word} after'
+        canaries = CanarySet(KEY, literals=(('fixture', literal),))
+        self.assertTrue(any(text[f.start:f.end] == word for f in scan(text, canaries)))

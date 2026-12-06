@@ -46,6 +46,12 @@ function filesystem({ exists, read, stat, lstat, write, rename, remove }) {
 }
 
 function hookIo($) {
+  async function privateFile(path) {
+    if (!(await $.fs.exists(path))) return false
+    const info = await $.fs.stat(path, { resolve: false })
+    if (info?.kind !== 'file' || info.isLink || (typeof info.mode === 'number' && (info.mode & 0o777) !== 0o600)) throw new Error('Unsafe canary store file')
+    return true
+  }
   return {
     ...filesystem({
       exists: path => $.fs.exists(path), read: path => $.fs.read(path),
@@ -56,11 +62,10 @@ function hookIo($) {
     }),
     home: () => $.env.get('HOME'), envDir: () => $.env.get('AXIOM_SHIELD_PIN_DIR'),
     cwd: () => $.session.cwd(), tools: () => $.tool.list(),
+    readPrivate: async path => await privateFile(path) ? $.fs.read(path) : null,
     async readBytes(path) {
       // Do not coerce a lossy text read into cryptographic key bytes.
-      if (!(await $.fs.exists(path))) return null
-      const info = await $.fs.stat(path, { resolve: false })
-      if (info?.kind !== 'file' || info.isLink || (typeof info.mode === 'number' && (info.mode & 0o777) !== 0o600)) throw new Error('Unsafe canary key file')
+      if (!(await privateFile(path))) return null
       const raw = await $.fs.read(path, { encoding: 'base64' })
       if (raw instanceof Uint8Array) return raw
       if (typeof raw === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(raw)) return base64Bytes(raw)
@@ -71,6 +76,7 @@ function hookIo($) {
 
 const modulesDefault = ['pinning', 'taint', 'exit']
 const canaryProtected = 'Axiom Shield blocked access to its canary store or owner command.'
+const sourceOption = value => typeof value === 'string' && !value.includes('\0') ? value : ''
 const envelope = new Set(['tool', 'provider', 'toolCallId', 'callId', 'sessionId', 'agentId', 'turnId', 'isReadOnly', 'origin', 'for'])
 const input = e => e.input ?? e.args ?? e.params ?? Object.fromEntries(Object.entries(e).filter(([key]) => !envelope.has(key)))
 const callKey = e => {
@@ -79,9 +85,21 @@ const callKey = e => {
 }
 const argsHash = async args => { try { return await fingerprint(args) } catch { return null } }
 
-async function appendExitLog(io, directory, row) {
+const exitLogTails = new Map()
+function appendExitLog(io, directory, row) {
+  const pending = (exitLogTails.get(directory) ?? Promise.resolve()).then(() => writeExitLog(io, directory, row))
+  const tail = pending.catch(() => {})
+  exitLogTails.set(directory, tail)
+  void tail.then(() => { if (exitLogTails.get(directory) === tail) exitLogTails.delete(directory) })
+  return pending
+}
+async function writeExitLog(io, directory, row) {
   const lock = `${directory}/pending/.mod-lock`, log = `${directory}/exit.log`
-  const claim = await io.claim(lock)
+  let claim = await io.claim(lock)
+  if (typeof setTimeout === 'function') for (let attempt = 0; !claim && attempt < 8; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+    claim = await io.claim(lock)
+  }
   if (!claim) throw new Error('Shield exit log is busy')
   try {
     const old = await io.read(log) ?? ''
@@ -209,6 +227,15 @@ function makeExit(settings, location, queue) {
     return {}
   }
   return { inspect, reset: e => approvedChecks.delete(callKey(e)),
+    async scrubTaint(io, row) {
+      if (!row.new_hosts?.length) return row
+      try {
+        const store = await readCanarySet(io, (await paths(io)).canaryDir)
+        const hosts = []
+        for (const host of row.new_hosts) hosts.push((await scan(host, store)).length ? '<redacted>' : host)
+        return { ...row, new_hosts: hosts }
+      } catch { return { ...row, new_hosts: ['<redacted>'] } }
+    },
     async *step($, e, next) {
       const io = hookIo($)
       const effective = await replySettings(io)
@@ -276,20 +303,19 @@ export function register(on, options = {}) {
     console.warn('Axiom Shield: invalid shared configuration; using strict/session and strict/hold/block.')
     settings = loadTaintSettings({ taint_scope: 'session' })
     modules = modulesDefault
-    exitSettings = { ...exitDefaults, exit_preset: 'strict' }
+    exitSettings = { ...exitDefaults, exit_preset: 'strict', canary_dir: sourceOption(options.canary_dir) }
   }
   if (modules.includes('exit') && !exitSettings) try { exitSettings = loadExitConfig(options, settings) }
   catch {
     console.warn('Axiom Shield: invalid exit configuration; using strict/hold/block.')
-    const source = typeof options.canary_dir === 'string' && !options.canary_dir.includes('\0') ? options.canary_dir : ''
-    exitSettings = { ...exitDefaults, exit_preset: 'strict', canary_dir: source,
+    exitSettings = { ...exitDefaults, exit_preset: 'strict', canary_dir: sourceOption(options.canary_dir),
       workspace_roots: settings.workspace_roots, allowed_hosts: settings.allowed_hosts }
   }
   const exit = exitSettings ? makeExit(exitSettings, location, queue) : null
   const pinning = settings.modules.includes('pinning')
   const taint = settings.modules.includes('taint') ? makeTaintHooks(settings, (io, row) => queue(async () => {
     const { directory } = await location(io)
-    await appendTaintLog(io, directory, row)
+    await appendTaintLog(io, directory, exit ? await exit.scrubTaint(io, row) : row)
   })) : null
 
   on('session.start', async ($, e, next) => {

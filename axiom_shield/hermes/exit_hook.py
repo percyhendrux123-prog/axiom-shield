@@ -8,6 +8,7 @@ from ..exit.canary import CanarySet, CanaryStore
 from ..exit.gate import ENGINE_ERROR, decide_exit
 from ..exit.log import ExitLog, record
 from ..exit.reply import guard_reply
+from ..exit.secrets import scan
 
 PROTECTED = 'Axiom Shield blocked access to its canary store or owner command.'
 LOG = logging.getLogger(__name__)
@@ -70,6 +71,17 @@ class ExitHooks:
             rule = 'possible' if decision.code == 'EXIT_SECRET_SOFT' else decision.code.removeprefix('EXIT_SECRET_').lower()
             directive['rule_key'] = f'axiom-shield:exit:soft:{rule}'
         return directive
+
+    def scrub_taint_row(self, row):
+        if not row.get('new_hosts'):
+            return row
+        try:
+            _, source = self._state()
+            store = source.load()
+            hosts = [host if not scan(host, store) else '<redacted>' for host in row['new_hosts']]
+        except Exception:
+            hosts = ['<redacted>']
+        return {**row, 'new_hosts': hosts}
 
     def transform_llm_output(self, response_text, session_id=None, model=None, platform=None, **kw):
         try:

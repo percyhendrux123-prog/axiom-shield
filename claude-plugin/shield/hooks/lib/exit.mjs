@@ -81,12 +81,13 @@ function* runs(text) {
   for (const m of text.matchAll(/[A-Za-z0-9+/_-]{16,}={0,2}/g)) yield [m.index, m.index + m[0].length, m[0], 'base64']
   for (const m of text.matchAll(/(?:[a-z]+:)?\/\/[^/\s<>"'?#]+\/([^\s<>"'?#)]+)/gi)) {
     const start = m.index + m[0].length - m[1].length
-    for (const re of [/(?:^|\/)([A-Za-z0-9+/_-]{16,}={0,2})/g, /(?:^|\/)([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])/g]) {
-      for (const part of m[1].matchAll(re)) {
-        const end = start + part.index + part[0].length
-        yield [end - part[1].length, end, part[1], 'base64']
-      }
+    for (const part of m[1].matchAll(/(?:^|\/)([A-Za-z0-9+/_-]{16,}={0,2})/g)) {
+      const end = start + part.index + part[0].length
+      yield [end - part[1].length, end, part[1], 'base64']
     }
+  }
+  for (const part of text.matchAll(/\/([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])/g)) {
+    yield [part.index + 1, part.index + part[0].length, part[1], 'base64']
   }
   for (const m of text.matchAll(/[a-fA-F0-9]{24,}/g)) if (!(m[0].length % 2)) yield [m.index, m.index + m[0].length, m[0], 'hex']
 }
@@ -213,10 +214,13 @@ export async function findCanaries(v, store) {
   }
   for (const { label, value } of store.literals) {
     const folded = lowered.length === v.text.length ? v : project(v, v.name, () => true)
-    for (const [start, end] of positions(lowered, value.toLowerCase())) hits.push(finding('canary_literal', folded, start, end, { label }))
-    const needle = compact(value)
-    if (needle && compactText.includes(needle)) for (const [start, end] of positions(compactText, needle)) {
-      hits.push(finding('canary_literal', comp(), start, end, { label }))
+    for (const form of new Set([value, normalize(value)])) {
+      if (!form) continue
+      for (const [start, end] of positions(lowered, form.toLowerCase())) hits.push(finding('canary_literal', folded, start, end, { label }))
+      const needle = compact(form)
+      if (needle && compactText.includes(needle)) for (const [start, end] of positions(compactText, needle)) {
+        hits.push(finding('canary_literal', comp(), start, end, { label }))
+      }
     }
   }
   if (store.facts.length) {
@@ -336,7 +340,8 @@ export async function decideExit(tool, args, settings, store, context = {}) {
 const remoteStart = /^(?:(?:https?|ftp|wss?):)?[/\\]{2}/i
 const remote = /(?<![\w:/])(?:(?:https?|ftp|wss?):)?[/\\]{2}[^\s<>"'`]+/gi
 const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/
-const inline = /(!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\(/g
+const listingStart = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+/
+const inline = /(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())/g
 const tagPattern = /<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
 const attrPattern = /([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
 const reference = /^ {0,3}(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)(?:[^\n]*)/gm
@@ -365,15 +370,18 @@ export function destination(value) {
 
 function codeRanges(text) {
   const ranges = []
-  let start = 0, offset = 0, active = ''
+  let start = 0, offset = 0, active = '', paragraph = false, listing = false, indent = false
   for (const line of text.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g) ?? []) {
     const mark = fence.exec(line)
     if (active) {
       if (mark && mark[1][0] === active[0] && mark[1].length >= active.length && !mark[2].trim()) {
-        ranges.push([start, offset + line.length]); active = ''
+        ranges.push([start, offset + line.length]); active = ''; paragraph = indent = false
       }
     } else if (mark) { start = offset; active = mark[1] }
-    else if (line.startsWith('    ') || line.startsWith('\t')) ranges.push([offset, offset + line.length])
+    else if (!line.trim()) paragraph = false
+    else if (line.startsWith('    ') || line.startsWith('\t')) {
+      if (!listing && (indent || !paragraph)) { ranges.push([offset, offset + line.length]); indent = true }
+    } else { indent = false; listing = listingStart.test(line) || (listing && line.startsWith(' ')); paragraph = true }
     offset += line.length
   }
   if (active) ranges.push([start, text.length])
@@ -417,8 +425,8 @@ function inlineEnd(text, start) {
     }
     last = pos
   }
-  const tail = /^\s*(?:(?:"[^"\n]*"|'[^'\n]*'|\([^\n]*?\))\s*)?\)/.exec(text.slice(pos))
-  return tail && first !== last ? [pos + tail[0].length, text.slice(first, last)] : null
+  const tail = /^\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)/.exec(text.slice(pos))
+  return tail && !/\r?\n[ \t]*\r?\n/.test(tail[0]) && first !== last ? [pos + tail[0].length, text.slice(first, last)] : null
 }
 
 const refKey = label => label.trim().split(/\s+/).join(' ').toLowerCase()
@@ -439,10 +447,10 @@ export function* urlNodes(text) {
   const node = (start, end, kind, urls, label = '', ref = '') => ({ start, end, kind, urls, label, ref })
   const imageRefs = new Set([...visible.matchAll(use)].filter(m => m[1]).map(m => refKey(m[3] || m[2])))
   for (const m of visible.matchAll(reference)) candidates.push(node(m.index, m.index + m[0].length,
-    imageRefs.has(refKey(m[2])) ? 'image_ref' : 'link_ref', [m[3]], '', m[1].split(':', 1)[0]))
+    imageRefs.has(refKey(m[2])) ? 'image_ref' : 'link_ref', [m[3]], '', `[${m[2]}]`))
   for (const m of visible.matchAll(inline)) {
-    const parsed = inlineEnd(text, m.index + m[0].length)
-    if (parsed) candidates.push(node(m.index, parsed[0], m[1] ? 'image' : 'link', [parsed[1]], m[2]))
+    const parsed = inlineEnd(text, m.index + m[1].length)
+    if (parsed) candidates.push(node(m.index, parsed[0], m[2] ? 'image' : 'link', [parsed[1]], m[3]))
   }
   for (const m of visible.matchAll(tagPattern)) {
     const tag = m[1].toLowerCase(), urls = [], tagEnd = m.index + m[0].length
@@ -459,8 +467,14 @@ export function* urlNodes(text) {
   }
   for (const m of visible.matchAll(auto)) candidates.push(node(m.index, m.index + m[0].length, 'bare', [m[1]]))
   for (const [start, end, value] of bareSpans(visible)) candidates.push(node(start, end, 'bare', [value]))
-  let end = 0
-  for (const entry of candidates.sort((a, b) => a.start - b.start || b.end - a.end)) if (entry.start >= end) { yield entry; end = entry.end }
+  let endStructured = 0, endBare = 0
+  for (const entry of candidates.sort((a, b) => a.start - b.start || b.end - a.end)) {
+    if (entry.kind === 'bare') {
+      if (entry.start < Math.max(endStructured, endBare)) continue
+      endBare = entry.end
+    } else endStructured = Math.max(endStructured, entry.end)
+    yield entry
+  }
 }
 
 function replace(text, edits) {
@@ -472,17 +486,26 @@ function replace(text, edits) {
 const hardHits = async (text, store) => (await scan(text, store)).filter(f => f.kind !== 'secret_soft')
 export async function replyBody(text, settings, store) {
   const findings = await hardHits(text, store), bare = [...bareSpans(text)]
+  const bareValues = new Set(bare.map(([, , value]) => value))
   const ranges = findings.map(f => [f.start, f.end, f])
   for (const entry of urlNodes(text)) for (const raw of entry.urls) {
     const { value } = destination(raw)
-    if (value && (value !== raw || !bare.some(([, , url]) => url.includes(raw)))) {
+    if (value && (value !== raw || !bareValues.has(raw))) {
       for (const f of await hardHits(value, store)) ranges.push([entry.start, entry.end, f])
     }
   }
   const merged = []
   for (let [start, end, f] of ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1])) {
     const canary = f.kind.startsWith('canary_')
-    for (const [a, b] of bare) if (a < end && start < b) { start = Math.min(start, a); end = Math.max(end, b) }
+    let low = 0, high = bare.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (bare[mid][1] <= start) low = mid + 1
+      else high = mid
+    }
+    for (let i = low; i < bare.length && bare[i][0] < end; i++) {
+      const [a, b] = bare[i]; start = Math.min(start, a); end = Math.max(end, b)
+    }
     const prior = merged.at(-1)
     if (prior && start < prior[1]) merged[merged.length - 1] = [Math.min(prior[0], start), Math.max(prior[1], end), prior[2] || canary]
     else merged.push([start, end, canary])
@@ -491,6 +514,7 @@ export async function replyBody(text, settings, store) {
   const edits = []
   let images = 0, links = 0
   for (const entry of urlNodes(text)) {
+    if (edits.length && entry.start < edits.at(-1)[1]) continue
     const image = entry.kind.startsWith('image')
     for (const url of entry.urls) {
       const { value, host, quiet } = destination(url)
@@ -521,7 +545,9 @@ export function withFooter(text, [images, links, spans]) {
 }
 export async function guardReply(text, settings, store) {
   const result = await replyBody(text, settings, store)
-  return { ...result, text: withFooter(result.text, result.counts), changed: result.counts.some(Boolean) }
+  const changed = result.counts.some(Boolean)
+  const final = withFooter(result.text, result.counts)
+  return { ...result, text: changed && (await hardHits(final, store)).length ? '…' : final, changed }
 }
 
 export function loadExitConfig(options, shared) {
@@ -550,7 +576,7 @@ export async function readCanarySet(io, directory) {
   const key = await io.readBytes(keyFile)
   if (key === null) return makeCanarySet(null)
   if (!(key instanceof Uint8Array) || key.length !== 32) throw new Error('Invalid canary key')
-  const text = await io.read(docFile)
+  const text = await io.readPrivate(docFile)
   if (text === null) return makeCanarySet(key)
   if (bytes(text).length > LIMIT) throw new Error('Canary store exceeds size limit')
   const doc = JSON.parse(text)
@@ -572,13 +598,18 @@ export async function* guardStep(iterator, getState, audit) {
       if (next.done) { result = next.value; break }
       const chunk = next.value
       if (chunk?.kind === 'text' || chunk?.kind === 'thinking') {
-        const type = chunk.kind, segment = segments.get(type) ?? { raw: [], first: chunk }
-        if (!segments.has(type)) { queued.push({ type }); segments.set(type, segment) }
-        if (typeof chunk[type === 'text' ? 'text' : 'thinking'] !== 'string' && typeof chunk.text !== 'string') { invalid = true; continue }
-        const text = type === 'thinking' ? chunk.thinking ?? chunk.text : chunk.text
+        const type = chunk.kind, segment = segments.get(type) ?? { raw: [], cursor: 0, slots: 0 }
+        const field = type === 'thinking' && typeof chunk.thinking === 'string' ? 'thinking' : 'text'
+        if (!segments.has(type)) segments.set(type, segment)
+        const text = chunk[field]
+        if (typeof text !== 'string') { invalid = true; continue }
         units += text.length
         if (++parts > 16000 || units > LIMIT) invalid = true
-        if (!invalid) segment.raw.push(text)
+        if (!invalid) {
+          segment.raw.push(text)
+          segment.slots++
+          queued.push({ type, field, chunk, length: text.length })
+        }
       } else if (!segments.size && chunk?.kind !== 'stop') {
         yield chunk
       } else {
@@ -609,14 +640,19 @@ export async function* guardStep(iterator, getState, audit) {
     }
   } catch {
     output = new Map([...segments.keys()].map(type => [type, WITHHELD])); answer = WITHHELD
-    if (!segments.size) { yield { kind: 'text', index: 0, text: WITHHELD }; sent++ }
   }
   for (const item of queued) {
-    if (item.chunk !== undefined) yield item.chunk
-    else if (output.has(item.type)) {
-      const first = segments.get(item.type).first
-      const key = item.type === 'thinking' && typeof first.thinking === 'string' ? 'thinking' : 'text'
-      yield { ...first, [key]: output.get(item.type) }; sent++
+    if (!item.type) yield item.chunk
+    else {
+      const segment = segments.get(item.type), safe = output.get(item.type)
+      const start = segment.cursor
+      let end = --segment.slots ? Math.min(start + item.length, safe.length) : safe.length
+      // Don't divide a surrogate pair across two renderer events.
+      if (end > start && /[\uD800-\uDBFF]/.test(safe[end - 1]) && /[\uDC00-\uDFFF]/.test(safe[end] ?? '')) end--
+      segment.cursor = end
+      const chunk = { ...item.chunk, [item.field]: safe.slice(start, end) }
+      if (item.type === 'thinking' && item.field === 'thinking' && typeof chunk.text === 'string') chunk.text = chunk.thinking
+      yield chunk; sent++
     }
   }
   if (!sent && answer === WITHHELD) yield { kind: 'text', index: 0, text: WITHHELD }

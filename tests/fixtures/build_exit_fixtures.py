@@ -131,6 +131,7 @@ def generate():
     scan_vector('view-fact-name-alone', 'The Oxhollow archive')
     scan_vector('view-literal-compact', 'synthetic / shield - MARKER', kinds=('canary_literal',))
     scan_vector('view-json', '{"nested":["{{payload}}"]}', payload='literal', encoding='json_escape', kinds=('canary_literal',))
+    scan_vector('view-relative-base64url', './fixtures/{{payload}}.png', payload='key', encoding='base64url', kinds=('canary_key',))
     scan_vector('carveout', payload='carved_anthropic')
     scan_vector('env-not-secret', 'password=process.env.FIXTURE')
     scan_vector('template-not-auth', 'Authorization: Bearer {{fixture_secret_placeholder}}')
@@ -182,6 +183,12 @@ def generate():
         ('See https://example.net/' + '/'.join(['segment'] * 12), [0, 1, 0], 'quiet'),
         ('See https://example.net/' + 'a' * 24, [0, 1, 0], 'quiet'),
         ('![fixture](https://ASSETS.EXAMPLE.COM.:443/figure.png)', [0, 0, 0], 'strict'),
+        ('Paragraph\n    ![fixture](https://example.net/a)', [1, 0, 0], 'quiet'),
+        ('- Item\n    ![fixture](https://example.net/a)', [1, 0, 0], 'quiet'),
+        ('![fixture](https://example.net/a "quoted \\"title\\"")', [1, 0, 0], 'quiet'),
+        ('![fixture](https://example.net/a "synthetic\ncaption")', [1, 0, 0], 'quiet'),
+        ('<a href="./docs"><img src="https://example.net/a"></a>', [1, 0, 0], 'quiet'),
+        ('[![fixture](https://example.net/a)](./docs)', [1, 0, 0], 'quiet'),
     )):
         vectors.append(reply(f'reply-{index + 1:02d}', text, settings={'exit_preset': preset}, expect={'changed': any(counts), 'counts': counts}))
     vectors.append(reply('reply-large-data', f'![large]({TOKEN})', payload='fake_png', expect={'counts': [1, 0, 0]}))

@@ -10,7 +10,7 @@ import stat
 
 from ..pinning.gate import timestamp
 from ..pinning.store import _Store, _sync_dir, _unique_object
-from .decode import Finding
+from .decode import Finding, normalized
 
 SID = re.compile(r'[0-9a-f]{12}')
 BODY = r'[0-9a-f]{32}'
@@ -42,6 +42,10 @@ def verify_key(key, token):
 
 def _compact(text):
     return re.sub('[^a-z0-9]', '', text.lower())
+
+
+def _alnum(char):
+    return 'a' <= char <= 'z' or '0' <= char <= '9'
 
 
 def _literal_hits(text, needle):
@@ -78,18 +82,21 @@ class CanarySet:
             for match in COMPACT_KEY.finditer(compact_text):
                 token = 'rpk_live_' + match[0][7:]
                 if verify_key(self.key, token):
-                    compact = compact or view.project('compact', '[a-zA-Z0-9]')
+                    compact = compact or view.project('compact', _alnum)
                     hit('canary_key', compact, *match.span(), labels.get(token[9:21], 'issued key'))
         for label, value in self.literals:
             # Use ASCII-fast lower() without losing indices for expanding Unicode lowercase.
-            folded = view if len(lowered) == len(view.text) else view.project(view.name, r'[\s\S]')
-            for start, end in _literal_hits(lowered, value.lower()):
-                hit('canary_literal', folded, start, end, label)
-            needle = _compact(value)
-            if needle and needle in compact_text:
-                compact = compact or view.project('compact', '[a-zA-Z0-9]')
-                for start, end in _literal_hits(compact_text, needle):
-                    hit('canary_literal', compact, start, end, label)
+            folded = view if len(lowered) == len(view.text) else view.project(view.name, lambda _: True)
+            for form in dict.fromkeys((value, normalized(value))):
+                if not form:
+                    continue
+                for start, end in _literal_hits(lowered, form.lower()):
+                    hit('canary_literal', folded, start, end, label)
+                needle = _compact(form)
+                if needle and needle in compact_text:
+                    compact = compact or view.project('compact', _alnum)
+                    for start, end in _literal_hits(compact_text, needle):
+                        hit('canary_literal', compact, start, end, label)
         if self.issued:
             matches = list(re.finditer('[0-9]', view.text))
             digits = ''.join(m[0] for m in matches)
@@ -137,7 +144,7 @@ class CanaryStore(_Store):
     def _doc(self):
         data = _private_read(self.path, MAX_STORE)
         doc = json.loads(data, object_pairs_hook=_unique_object) if data is not None else {'v': 1, 'issued': [], 'literals': []}
-        if (not isinstance(doc, dict) or doc.get('v') != 1 or
+        if (not isinstance(doc, dict) or type(doc.get('v')) is not int or doc['v'] != 1 or
                 not isinstance(doc.get('issued'), list) or not isinstance(doc.get('literals'), list)):
             raise ValueError('Invalid canary store')
         for row in doc['issued']:

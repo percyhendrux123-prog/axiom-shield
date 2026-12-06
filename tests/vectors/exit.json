@@ -1010,6 +1010,19 @@
   "encoding": "json_escape"
  },
  {
+  "id": "view-relative-base64url",
+  "surface": "scan",
+  "text": "./fixtures/{{payload}}.png",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "base64url"
+ },
+ {
   "id": "carveout",
   "surface": "scan",
   "text": "{{payload}}",
@@ -1709,6 +1722,102 @@
    "changed": false,
    "counts": [
     0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-25",
+  "surface": "reply",
+  "text": "Paragraph\n    ![fixture](https://example.net/a)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-26",
+  "surface": "reply",
+  "text": "- Item\n    ![fixture](https://example.net/a)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-27",
+  "surface": "reply",
+  "text": "![fixture](https://example.net/a \"quoted \\\"title\\\"\")",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-28",
+  "surface": "reply",
+  "text": "![fixture](https://example.net/a \"synthetic\ncaption\")",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-29",
+  "surface": "reply",
+  "text": "<a href=\"./docs\"><img src=\"https://example.net/a\"></a>",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-30",
+  "surface": "reply",
+  "text": "[![fixture](https://example.net/a)](./docs)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
     0,
     0
    ]

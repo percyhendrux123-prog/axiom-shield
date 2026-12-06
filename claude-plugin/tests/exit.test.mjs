@@ -57,3 +57,14 @@ test('reply samples and tool decisions', async () => {
   assert.equal((await decideExit('WebFetch', { url: 'https://example.net/' + marker }, settings, store)).action, 'block')
   assert.equal((await decideExit('Bash', { command: 'password=' + 'Q'.repeat(16) }, settings, store)).action, 'approve')
 })
+
+test('retains defensible source spans for relative path encodings and Unicode literals', async () => {
+  const { scan, guardReply, exitDefaults, makeCanarySet } = await lib()
+  const encoded = Buffer.from(first.canary_key).toString('base64url'), literal = '春夏秋冬神海天山風雨雪川'
+  const store = await makeCanarySet(key, { literals: [{ label: 'fixture', value: literal }] })
+  const path = `./fixtures/${encoded}.png`, word = encodeURIComponent(literal), text = `Before ${word} after`
+  assert.ok((await scan(path, store)).some(f => path.slice(f.start, f.end) === encoded))
+  assert.ok((await scan(text, store)).some(f => text.slice(f.start, f.end) === word))
+  const notice = await makeCanarySet(key, { literals: [{ label: 'notice', value: 'Axiom Shield' }] })
+  assert.deepEqual(await scan((await guardReply('Axiom Shield', exitDefaults, notice)).text, notice), [])
+})
