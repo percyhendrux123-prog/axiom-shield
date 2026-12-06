@@ -101,6 +101,7 @@ class PolicyTests(unittest.TestCase):
                      '- Item\n    ![fixture](https://example.net/a)',
                      '![fixture](https://example.net/a "quoted \\"title\\"")',
                      '![fixture](https://example.net/a "synthetic\ncaption")',
+                     '<pre>\n\n    <img src="https://example.net/a">\n</pre>',
                      '<a href="./docs"><img src="https://example.net/a"></a>'):
             with self.subTest(text=text):
                 actual = guard_reply(text, self.settings, self.store)
@@ -111,7 +112,7 @@ class PolicyTests(unittest.TestCase):
         from axiom_shield.exit.canary import CanarySet
         from axiom_shield.exit.reply import guard_reply
         from axiom_shield.exit.secrets import scan
-        canaries = CanarySet(KEY, literals=(('notice', 'Axiom Shield'),))
+        canaries = CanarySet(KEY, literals=(('notice', 'Axiom Shield'), ('brief notice', '…' + '\u200b' * 11)))
         result = guard_reply('Axiom Shield', self.settings, canaries)
         self.assertTrue(result.changed)
         self.assertFalse(scan(result.text, canaries))

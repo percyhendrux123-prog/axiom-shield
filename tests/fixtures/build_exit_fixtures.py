@@ -189,6 +189,7 @@ def generate():
         ('![fixture](https://example.net/a "synthetic\ncaption")', [1, 0, 0], 'quiet'),
         ('<a href="./docs"><img src="https://example.net/a"></a>', [1, 0, 0], 'quiet'),
         ('[![fixture](https://example.net/a)](./docs)', [1, 0, 0], 'quiet'),
+        ('<pre>\n\n    <img src="https://example.net/a">\n</pre>', [1, 0, 0], 'quiet'),
     )):
         vectors.append(reply(f'reply-{index + 1:02d}', text, settings={'exit_preset': preset}, expect={'changed': any(counts), 'counts': counts}))
     vectors.append(reply('reply-large-data', f'![large]({TOKEN})', payload='fake_png', expect={'counts': [1, 0, 0]}))

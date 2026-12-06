@@ -341,6 +341,7 @@ const remoteStart = /^(?:(?:https?|ftp|wss?):)?[/\\]{2}/i
 const remote = /(?<![\w:/])(?:(?:https?|ftp|wss?):)?[/\\]{2}[^\s<>"'`]+/gi
 const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/
 const listingStart = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+/
+const preStart = /^ {0,3}<pre(?=[\s/>])/i, preEnd = /<\/pre\s*>/i
 const inline = /(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())/g
 const tagPattern = /<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
 const attrPattern = /([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
@@ -370,14 +371,15 @@ export function destination(value) {
 
 function codeRanges(text) {
   const ranges = []
-  let start = 0, offset = 0, active = '', paragraph = false, listing = false, indent = false
+  let start = 0, offset = 0, active = '', paragraph = false, listing = false, indent = false, pre = false
   for (const line of text.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g) ?? []) {
     const mark = fence.exec(line)
     if (active) {
       if (mark && mark[1][0] === active[0] && mark[1].length >= active.length && !mark[2].trim()) {
         ranges.push([start, offset + line.length]); active = ''; paragraph = indent = false
       }
-    } else if (mark) { start = offset; active = mark[1] }
+    } else if (pre || preStart.test(line)) { pre = !preEnd.test(line); paragraph = indent = false }
+    else if (mark) { start = offset; active = mark[1] }
     else if (!line.trim()) paragraph = false
     else if (line.startsWith('    ') || line.startsWith('\t')) {
       if (!listing && (indent || !paragraph)) { ranges.push([offset, offset + line.length]); indent = true }
@@ -543,11 +545,15 @@ export async function replyBody(text, settings, store) {
 export function withFooter(text, [images, links, spans]) {
   return images || links || spans ? `${text}\n\n_Axiom Shield changed this reply: ${images} image(s), ${links} link(s), ${spans} canary/secret span(s) removed._` : text
 }
+async function safeNotice(candidate, store) {
+  for (const text of [candidate, '…', '⛔', '·']) if (!(await hardHits(text, store)).length) return text
+  return '' // A Claude step can explicitly replace answer/text with an empty string.
+}
 export async function guardReply(text, settings, store) {
   const result = await replyBody(text, settings, store)
   const changed = result.counts.some(Boolean)
   const final = withFooter(result.text, result.counts)
-  return { ...result, text: changed && (await hardHits(final, store)).length ? '…' : final, changed }
+  return { ...result, text: changed ? await safeNotice(final, store) : final, changed }
 }
 
 export function loadExitConfig(options, shared) {
@@ -598,17 +604,22 @@ export async function* guardStep(iterator, getState, audit) {
       if (next.done) { result = next.value; break }
       const chunk = next.value
       if (chunk?.kind === 'text' || chunk?.kind === 'thinking') {
-        const type = chunk.kind, segment = segments.get(type) ?? { raw: [], cursor: 0, slots: 0 }
+        const type = chunk.kind, group = segments.get(type) ?? []
         const field = type === 'thinking' && typeof chunk.thinking === 'string' ? 'thinking' : 'text'
-        if (!segments.has(type)) segments.set(type, segment)
+        if (!segments.has(type)) segments.set(type, group)
         const text = chunk[field]
         if (typeof text !== 'string') { invalid = true; continue }
         units += text.length
         if (++parts > 16000 || units > LIMIT) invalid = true
         if (!invalid) {
+          let segment = group.at(-1)
+          if (!segment || segment.index !== chunk.index) {
+            segment = { index: chunk.index, raw: [], cursor: 0, slots: 0, safe: '' }
+            group.push(segment)
+          }
           segment.raw.push(text)
           segment.slots++
-          queued.push({ type, field, chunk, length: text.length })
+          queued.push({ type, field, chunk, segment, length: text.length })
         }
       } else if (!segments.size && chunk?.kind !== 'stop') {
         yield chunk
@@ -619,11 +630,12 @@ export async function* guardStep(iterator, getState, audit) {
     }
   } catch { invalid = true }
   const findings = []
-  let changed = false, answer, output = new Map()
+  let changed = false, answer, store
   try {
     if (invalid) throw new Error('Exit step limit or upstream error')
     if (segments.size || typeof result?.answer === 'string') {
-      const { settings, store } = await getState()
+      const current = await getState(), settings = current.settings
+      store = current.store
       const cache = new Map()
       const guard = async raw => {
         if (!cache.has(raw)) {
@@ -634,17 +646,54 @@ export async function* guardStep(iterator, getState, audit) {
         }
         return cache.get(raw)
       }
-      for (const [type, segment] of segments) output.set(type, await guard(segment.raw.join('')))
-      if (typeof result?.answer === 'string') answer = await guard(result.answer)
+      for (const [type, group] of segments) {
+        if (!group.length) continue
+        const raw = group.map(block => block.raw.join(''))
+        if (group.length === 1) group[0].safe = await guard(raw[0])
+        else {
+          const counts = [0, 0, 0]
+          for (let i = 0; i < group.length; i++) {
+            const body = await replyBody(raw[i], settings, store)
+            group[i].safe = body.text
+            findings.push(...body.findings)
+            body.counts.forEach((count, pos) => { counts[pos] += count })
+          }
+          const stitched = group.map(block => block.safe).join('')
+          const residual = await replyBody(stitched, settings, store)
+          const last = group.at(-1)
+          if (residual.counts.some(Boolean)) {
+            // Cross-block matches cannot be redistributed through different
+            // indices or across tool events without changing host boundaries.
+            findings.push(...residual.findings)
+            changed = true
+            for (const block of group) block.safe = ''
+            last.safe = await safeNotice(WITHHELD, store)
+          } else if (counts.some(Boolean)) {
+            changed = true
+            const final = await safeNotice(withFooter(stitched, counts), store)
+            if (final.startsWith(stitched)) last.safe += final.slice(stitched.length)
+            else {
+              for (const block of group) block.safe = ''
+              last.safe = final
+            }
+          }
+        }
+        if (type === 'text' && result?.answer === raw.join('')) answer = group.map(block => block.safe).join('')
+      }
+      if (answer === undefined && typeof result?.answer === 'string') answer = await guard(result.answer)
       if (changed) await audit(store, findings)
     }
   } catch {
-    output = new Map([...segments.keys()].map(type => [type, WITHHELD])); answer = WITHHELD
+    try { answer = store ? await safeNotice(WITHHELD, store) : WITHHELD } catch { answer = WITHHELD }
+    for (const group of segments.values()) {
+      for (const block of group) block.safe = ''
+      if (group.length) group[0].safe = answer
+    }
   }
   for (const item of queued) {
     if (!item.type) yield item.chunk
     else {
-      const segment = segments.get(item.type), safe = output.get(item.type)
+      const segment = item.segment, safe = segment.safe
       const start = segment.cursor
       let end = --segment.slots ? Math.min(start + item.length, safe.length) : safe.length
       // Don't divide a surrogate pair across two renderer events.

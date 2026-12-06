@@ -65,6 +65,7 @@ test('retains defensible source spans for relative path encodings and Unicode li
   const path = `./fixtures/${encoded}.png`, word = encodeURIComponent(literal), text = `Before ${word} after`
   assert.ok((await scan(path, store)).some(f => path.slice(f.start, f.end) === encoded))
   assert.ok((await scan(text, store)).some(f => text.slice(f.start, f.end) === word))
-  const notice = await makeCanarySet(key, { literals: [{ label: 'notice', value: 'Axiom Shield' }] })
+  const notice = await makeCanarySet(key, { literals: [{ label: 'notice', value: 'Axiom Shield' },
+    { label: 'brief notice', value: '…' + '\u200b'.repeat(11) }] })
   assert.deepEqual(await scan((await guardReply('Axiom Shield', exitDefaults, notice)).text, notice), [])
 })

@@ -1824,6 +1824,22 @@
   }
  },
  {
+  "id": "reply-31",
+  "surface": "reply",
+  "text": "<pre>\n\n    <img src=\"https://example.net/a\">\n</pre>",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
   "id": "reply-large-data",
   "surface": "reply",
   "text": "![large]({{payload}})",

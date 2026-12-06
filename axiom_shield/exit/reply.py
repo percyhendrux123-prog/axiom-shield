@@ -97,8 +97,10 @@ def reply_body(text, settings, store):
 
 def guard_reply(text, settings, store):
     body, findings, counts = reply_body(text, settings, store)
-    final = with_footer(body, counts)
-    if any(counts) and any(f.kind != 'secret_soft' for f in scan(final, store)):
-        # Owner-selected literals can match even the generated explanations.
-        final = '…'
-    return ReplyResult(final, findings, bool(any(counts)), counts)
+    if not any(counts):
+        return ReplyResult(body, findings, False, counts)
+    # Even a fixed placeholder can normalize to an owner-supplied literal.
+    for candidate in (with_footer(body, counts), '…', '⛔', '·'):
+        if not any(f.kind != 'secret_soft' for f in scan(candidate, store)):
+            return ReplyResult(candidate, findings, True, counts)
+    raise ValueError('Could not produce a marker-free reply notice')

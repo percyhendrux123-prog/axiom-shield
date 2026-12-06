@@ -11,6 +11,8 @@ REMOTE = re.compile('^' + _REMOTE, re.I | re.ASCII)
 URL = re.compile(r'(?<![\w:/])' + _REMOTE + r'''[^\s<>"'`]+''', re.I | re.ASCII)
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)')
 LIST = re.compile(r'^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+')
+PRE_OPEN = re.compile(r'^ {0,3}<pre(?=[\s/>])', re.I)
+PRE_CLOSE = re.compile(r'</pre\s*>', re.I)
 TICKS = re.compile(r'(?<!`)`+(?!`)')
 TAG = re.compile(r'''<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
 ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
@@ -55,7 +57,7 @@ def destination(value):
 
 def _code(text):
     ranges, start, fence, offset = [], 0, '', 0
-    paragraph = listing = indent = False
+    paragraph = listing = indent = pre = False
     for line in text.splitlines(keepends=True):
         mark = FENCE.match(line)
         if fence:
@@ -63,6 +65,9 @@ def _code(text):
                 ranges.append((start, offset + len(line)))
                 fence = ''
                 paragraph = indent = False
+        elif pre or PRE_OPEN.match(line):
+            pre = not bool(PRE_CLOSE.search(line))
+            paragraph = indent = False
         elif mark:
             start, fence = offset, mark[1]
         elif not line.strip():

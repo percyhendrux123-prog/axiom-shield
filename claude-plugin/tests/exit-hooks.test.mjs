@@ -105,6 +105,23 @@ test('the held stream preserves distinct block indices and non-text event order'
   assert.deepEqual(out, chunks)
 })
 
+test('a block rewrite stays in its index and one block cannot disguise another as code', async () => {
+  const f = fixture({ modules: ['exit'] })
+  const chunks = [{ kind: 'text', index: 0, text: marker }, { kind: 'tool', name: 'fixture' },
+    { kind: 'text', index: 1, text: '\nOther text' }, { kind: 'stop' }]
+  let [out] = await step(f, chunks, { answer: marker + '\nOther text' })
+  assert.match(out[0].text, /^\[removed by Axiom Shield: canary\]$/)
+  assert.match(out[2].text, /^\nOther text/)
+  ;[out] = await step(f, [{ kind: 'text', index: 0, text: '```md\n' }, { kind: 'tool', name: 'fixture' },
+    { kind: 'text', index: 1, text: '![fixture](https://example.net/a)' }], { answer: '```md\n![fixture](https://example.net/a)' })
+  assert.ok(!out[2].text.includes('https://example.net/a'))
+  ;[out] = await step(f, [{ kind: 'text', index: 0, text: marker.slice(0, 11) }, { kind: 'tool', name: 'fixture' },
+    { kind: 'text', index: 1, text: marker.slice(11) }], { answer: marker })
+  const text = out.filter(chunk => chunk.kind === 'text').map(chunk => chunk.text).join('')
+  assert.ok(!text.includes(marker))
+  assert.ok(!text.includes(marker.slice(0, 11)))
+})
+
 test('safe fallback retains canary directory and rejects explicitly non-private data', async () => {
   const f = fixture({ modules: ['exit'], taint_scope: 'bad', canary_dir: '/fixture/work' })
   for (const name of ['canary.key', 'canaries.json']) {
