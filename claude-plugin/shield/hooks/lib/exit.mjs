@@ -560,3 +560,65 @@ export async function readCanarySet(io, directory) {
   for (const row of doc.literals) if (!object(row) || !labelOK(row.label) || typeof row.value !== 'string' || [...row.value].length < 12) throw new Error('Invalid literal canary')
   return makeCanarySet(key, doc)
 }
+
+// Hold renderer text through the step. A compact match can span newline or
+// block boundaries, and references and the single footer need lookahead.
+export async function* guardStep(iterator, getState, audit) {
+  const queued = [], segments = new Map()
+  let result, units = 0, parts = 0, invalid = false, sent = 0
+  try {
+    for (;;) {
+      const next = await iterator.next()
+      if (next.done) { result = next.value; break }
+      const chunk = next.value
+      if (chunk?.kind === 'text' || chunk?.kind === 'thinking') {
+        const type = chunk.kind, segment = segments.get(type) ?? { raw: [], first: chunk }
+        if (!segments.has(type)) { queued.push({ type }); segments.set(type, segment) }
+        if (typeof chunk[type === 'text' ? 'text' : 'thinking'] !== 'string' && typeof chunk.text !== 'string') { invalid = true; continue }
+        const text = type === 'thinking' ? chunk.thinking ?? chunk.text : chunk.text
+        units += text.length
+        if (++parts > 16000 || units > LIMIT) invalid = true
+        if (!invalid) segment.raw.push(text)
+      } else if (!segments.size && chunk?.kind !== 'stop') {
+        yield chunk
+      } else {
+        if (queued.length >= 16000) invalid = true
+        else queued.push({ chunk })
+      }
+    }
+  } catch { invalid = true }
+  const findings = []
+  let changed = false, answer, output = new Map()
+  try {
+    if (invalid) throw new Error('Exit step limit or upstream error')
+    if (segments.size || typeof result?.answer === 'string') {
+      const { settings, store } = await getState()
+      const cache = new Map()
+      const guard = async raw => {
+        if (!cache.has(raw)) {
+          const rewrite = await guardReply(raw, settings, store)
+          findings.push(...rewrite.findings)
+          changed ||= rewrite.changed
+          cache.set(raw, rewrite.text)
+        }
+        return cache.get(raw)
+      }
+      for (const [type, segment] of segments) output.set(type, await guard(segment.raw.join('')))
+      if (typeof result?.answer === 'string') answer = await guard(result.answer)
+      if (changed) await audit(store, findings)
+    }
+  } catch {
+    output = new Map([...segments.keys()].map(type => [type, WITHHELD])); answer = WITHHELD
+    if (!segments.size) { yield { kind: 'text', index: 0, text: WITHHELD }; sent++ }
+  }
+  for (const item of queued) {
+    if (item.chunk !== undefined) yield item.chunk
+    else if (output.has(item.type)) {
+      const first = segments.get(item.type).first
+      const key = item.type === 'thinking' && typeof first.thinking === 'string' ? 'thinking' : 'text'
+      yield { ...first, [key]: output.get(item.type) }; sent++
+    }
+  }
+  if (!sent && answer === WITHHELD) yield { kind: 'text', index: 0, text: WITHHELD }
+  return answer === undefined ? result : { ...result, answer }
+}

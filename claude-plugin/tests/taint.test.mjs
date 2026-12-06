@@ -176,7 +176,7 @@ test('sub-agent identity taints its own actions, Agent result also taints the pa
 })
 
 test('engine failure holds consequential calls and does not overwrite deny', async () => {
-  const f = fixture()
+  const f = fixture({ modules: ['pinning', 'taint'] }) // Exercise the M1 error, not M2's earlier fail-closed block.
   await f.call(web)
   const broken = {}
   Object.defineProperty(broken, 'command', { get() { throw new Error('fixture'); } })
@@ -190,7 +190,7 @@ test('engine failure holds consequential calls and does not overwrite deny', asy
 })
 
 test('tool.check registers a fail-closed catch that preserves a downstream deny', async () => {
-  const f = fixture()
+  const f = fixture({ modules: ['pinning', 'taint'] }) // M1's independent boundary contract.
   const rows = JSON.parse(readFileSync(new URL('../../tests/vectors/taint.json', import.meta.url), 'utf8'))
   const row = rows.find(row => row.name === 'hook-boundary-error')
   const event = { ...bash, tool: row.claude.tool, input: row.claude.args }

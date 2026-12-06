@@ -1,8 +1,8 @@
 {
   "name": "axiom-shield",
   "displayName": "Deploy Axiom Shield",
-  "version": "0.2.0",
-  "description": "Pin tool descriptions and ask before consequential actions after untrusted reads.",
+  "version": "0.3.0",
+  "description": "Pin tool definitions, gate untrusted reads, and guard replies and tool arguments.",
   "author": {"name": "Deploy Axiom", "email": "axiom@deployaxiom.com"},
   "homepage": "https://github.com/percyhendrux123-prog/axiom-shield",
   "repository": "https://github.com/percyhendrux123-prog/axiom-shield",
@@ -20,7 +20,7 @@
       "description": "Also pin tools that come from plugins, not only MCP servers. On by default.",
       "default": true
     },
-    "modules": {"type": "string", "multiple": true, "title": "Enabled Shield modules", "description": "Which Shield modules run: pinning (M3 tool pinning) and taint (M1 taint gate). Both on by default.", "default": ["pinning", "taint"]},
+    "modules": {"type": "string", "multiple": true, "title": "Enabled Shield modules", "description": "Which Shield modules run: pinning (M3), taint (M1), and exit (M2). All on by default.", "default": ["pinning", "taint", "exit"]},
     "preset": {"type": "string", "title": "Taint preset (strict, quiet, or narrow)", "description": "strict asks before consequential actions after untrusted input; quiet skips some shell and plain page reads. narrow gates only send, spend, scrub, new network hosts, and agent-config writes.", "default": "strict"},
     "taint_scope": {"type": "string", "title": "Taint scope (turn or session)", "description": "turn clears taint when you send a new message; session keeps it until the session ends.", "default": "turn"},
     "workspace_roots": {"type": "string", "multiple": true, "title": "Workspace roots", "description": "Project folders treated as local. Home and the filesystem root are ignored; agent-config writes are never local.", "default": []},
@@ -28,6 +28,12 @@
     "trusted_mcp_servers": {"type": "string", "multiple": true, "title": "Trusted MCP servers", "description": "MCP servers whose output does not taint the turn.", "default": []},
     "trusted_toolsets": {"type": "string", "multiple": true, "title": "Trusted plugin toolsets (Hermes only)", "description": "Hermes plugin toolsets whose output does not taint the turn. Ignored by Claude Code.", "default": []},
     "trusted_agents": {"type": "string", "multiple": true, "title": "Trusted task-board authors", "description": "Trusted task creators, assignees, comment authors, and run profiles for recognized, native kanban_show results. Does not exempt MCP or subagent output.", "default": []},
-    "extra_sources": {"type": "string", "multiple": true, "title": "Additional source-name globs", "description": "Extra tool-name globs to treat as untrusted input.", "default": []}
+    "extra_sources": {"type": "string", "multiple": true, "title": "Additional source-name globs", "description": "Extra tool-name globs to treat as untrusted input.", "default": []},
+    "exit_preset": {"type": "string", "title": "Exit preset (quiet or strict)", "description": "quiet preserves short ordinary links; strict removes non-allowlisted remote links.", "default": "quiet"},
+    "reply_guard": {"type": "string", "title": "Reply guard (hold, after, or off)", "description": "Claude Code holds guarded chunks before rendering; off does not rewrite replies.", "default": "hold"},
+    "allowed_hosts_file": {"type": "string", "title": "Exit allow.txt", "description": "Optional file of exact host names and # comments."},
+    "secret_policy": {"type": "string", "title": "Secret policy (block or ask)", "description": "Canaries always block. ask requires native approval for secret signatures.", "default": "block"},
+    "alert_command": {"type": "string", "multiple": true, "title": "Exit alert command argv", "description": "Optional owner argv for sanitized JSON alerts, if supported by the host.", "default": []},
+    "canary_dir": {"type": "directory", "title": "Canary directory", "description": "Optional canary directory override; otherwise use the pin directory."}
   }
 }

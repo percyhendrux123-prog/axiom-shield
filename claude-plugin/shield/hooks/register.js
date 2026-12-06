@@ -1,6 +1,10 @@
-import { createGate, decide, ENGINE_ERROR, PROTECTED, protects } from './lib/gate.mjs'
+import { createGate, decide, ENGINE_ERROR, PROTECTED, protects, timestamp } from './lib/gate.mjs'
 import { makeStore, pinPaths, reviewPending, StoreError } from './lib/store.mjs'
 import { appendTaintLog, loadTaintSettings, makeTaintHooks } from './lib/taint.mjs'
+import { canonical, fingerprint } from './lib/canonical.mjs'
+import { allowedFromFile, base64Bytes, decideExit, EXIT_ERROR, exitDefaults, guardStep,
+  loadExitConfig, makeCanarySet, readCanarySet, scan, WITHHELD } from './lib/exit.mjs'
+import { isInside } from './lib/vendor/standing-policy.mjs'
 
 // Compose the host's file operations without exposing them to policy logic.
 function filesystem({ exists, read, stat, lstat, write, rename, remove }) {
@@ -27,12 +31,15 @@ function filesystem({ exists, read, stat, lstat, write, rename, remove }) {
     release: async (path, version) => {
       if (!(await remove(path, { ifVersion: version })).isDeleted) throw new Error('Shield lost its store lock')
     },
-    replace: async (path, contents) => {
+    replace: async (path, contents, mode) => {
       const suffix = Array.from(crypto.getRandomValues(new Uint32Array(4)), x => x.toString(16).padStart(8, '0')).join('')
       const temp = `${path}.shield-${suffix}`
-      const created = await write(temp, contents, { ifVersion: 0 })
+      const created = await write(temp, contents, { ifVersion: 0, ...(mode ? { mode } : {}) })
       if (!created.isSet) throw new Error('Shield temporary file already exists')
-      try { await rename(temp, path) }
+      try {
+        if (mode && ((await statIfPresent(temp))?.mode & 0o777) !== mode) throw new Error('Private Shield file mode unavailable')
+        await rename(temp, path)
+      }
       catch (error) { await remove(temp, { ifVersion: created.version }); throw error }
     },
   }
@@ -49,7 +56,168 @@ function hookIo($) {
     }),
     home: () => $.env.get('HOME'), envDir: () => $.env.get('AXIOM_SHIELD_PIN_DIR'),
     cwd: () => $.session.cwd(), tools: () => $.tool.list(),
+    async readBytes(path) {
+      // Do not coerce a lossy text read into cryptographic key bytes.
+      if (!(await $.fs.exists(path))) return null
+      const info = await $.fs.stat(path, { resolve: false })
+      if (info?.kind !== 'file' || info.isLink || (typeof info.mode === 'number' && (info.mode & 0o777) !== 0o600)) throw new Error('Unsafe canary key file')
+      const raw = await $.fs.read(path, { encoding: 'base64' })
+      if (raw instanceof Uint8Array) return raw
+      if (typeof raw === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(raw)) return base64Bytes(raw)
+      throw new Error('The Mods API did not provide a lossless canary key read')
+    },
   }
+}
+
+const modulesDefault = ['pinning', 'taint', 'exit']
+const canaryProtected = 'Axiom Shield blocked access to its canary store or owner command.'
+const envelope = new Set(['tool', 'provider', 'toolCallId', 'callId', 'sessionId', 'agentId', 'turnId', 'isReadOnly', 'origin', 'for'])
+const input = e => e.input ?? e.args ?? e.params ?? Object.fromEntries(Object.entries(e).filter(([key]) => !envelope.has(key)))
+const callKey = e => {
+  const id = e.toolCallId ?? e.callId
+  return id == null || !e.sessionId ? null : JSON.stringify([e.sessionId, e.agentId ?? null, id])
+}
+const argsHash = async args => { try { return await fingerprint(args) } catch { return null } }
+
+async function appendExitLog(io, directory, row) {
+  const lock = `${directory}/pending/.mod-lock`, log = `${directory}/exit.log`
+  const claim = await io.claim(lock)
+  if (!claim) throw new Error('Shield exit log is busy')
+  try {
+    const old = await io.read(log) ?? ''
+    if (old && !old.endsWith('\n')) throw new Error('Incomplete exit log')
+    await io.replace(log, old + canonical(row) + '\n', 0o600)
+  } finally { await io.release(lock, claim) }
+}
+
+function makeExit(settings, location, queue) {
+  const approvedChecks = new Map()
+  let allowCache, allowWarned = false, activeAlerts = 0
+  const protect = /(?<![\w.-])(?:canary\.key|canaries\.json)(?![\w.-])|(?:\baxiom-shield\b|\bpython(?:3(?:\.\d+)?)?\s+-m\s+axiom_shield\b)[^\n]{0,240}\bcanary\b/
+  const localName = path => typeof path === 'string' && path && !path.includes('\0')
+
+  async function paths(io) {
+    const pin = await location(io)
+    const source = settings.canary_dir ? await pinPaths({ ...io, envDir: () => '' }, settings.canary_dir) : pin
+    return { directory: pin.directory, canaryDir: source.directory, spellings: source.spellings }
+  }
+  async function replySettings(io) {
+    if (!settings.allowed_hosts_file) return settings
+    if (!allowCache) allowCache = (async () => {
+      try {
+        const source = settings.allowed_hosts_file
+        const path = source.startsWith('~/') ? `${await io.home()}/${source.slice(2)}` : source.startsWith('/') ? source : `${await io.cwd()}/${source}`
+        return { ...settings, allowed_hosts: [...settings.allowed_hosts, ...allowedFromFile(await io.read(path))] }
+      } catch {
+        if (!allowWarned) console.warn('Axiom Shield: invalid exit allow file; using strict/hold/block.')
+        allowWarned = true
+        return { ...settings, exit_preset: 'strict', reply_guard: 'hold', secret_policy: 'block' }
+      }
+    })()
+    return allowCache
+  }
+  async function localPath(io, name) {
+    if (!localName(name)) return false
+    const cwd = await io.cwd(), home = await io.home()
+    const path = name.startsWith('~/') ? `${home}/${name.slice(2)}` : name.startsWith('/') ? name : `${cwd}/${name}`
+    let real = (await io.stat(path))?.realPath
+    if (!real && !(await io.lstat(path))) {
+      const edge = path.lastIndexOf('/'), leaf = path.slice(edge + 1)
+      if (!leaf || leaf === '.' || leaf === '..') return false
+      const parent = await io.stat(path.slice(0, edge) || '/')
+      if (parent?.kind === 'dir' && parent.realPath) real = `${parent.realPath.replace(/\/+$/, '')}/${leaf}`
+    }
+    const roots = settings.workspace_roots.length ? settings.workspace_roots : [cwd]
+    const realHome = (await io.stat(home))?.realPath ?? home
+    for (const root of roots) {
+      const base = root.startsWith('~/') ? `${home}/${root.slice(2)}` : root.startsWith('/') ? root : `${cwd}/${root}`
+      const info = await io.stat(base), resolved = info?.realPath
+      if (info?.kind === 'dir' && resolved && resolved !== '/' && resolved !== realHome && isInside(real, resolved)) return true
+    }
+    return false
+  }
+  async function protectAccess(io, args, source, tool) {
+    const serialized = JSON.stringify(args)
+    if (protect.test(serialized)) return true
+    const value = args?.file_path ?? args?.path
+    if (['Read', 'Grep', 'Glob', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool) && (localName(value) || ['Grep', 'Glob'].includes(tool))) {
+      const raw = value ?? '.', cwd = await io.cwd(), home = await io.home()
+      const path = raw.startsWith('~/') ? `${home}/${raw.slice(2)}` : raw.startsWith('/') ? raw : `${cwd}/${raw}`
+      const real = (await io.stat(path))?.realPath
+      if (source.spellings.some(dir => real === `${dir}/canary.key` || real === `${dir}/canaries.json` ||
+          (['Grep', 'Glob'].includes(tool) && real && isInside(dir, real)))) return true
+    }
+    return false
+  }
+  async function record(io, source, store, e, surface, code, findings, outcome, args, hosts = []) {
+    const safe = async value => value == null ? null : String(value).length > 200 || (await scan(String(value), store)).length ? '<redacted>' : String(value)
+    const evidence = new Map()
+    for (const f of findings) {
+      const note = { kind: f.kind, view: f.view, ...(f.rule ? { rule: f.rule } : {}), ...(f.label ? { label: await safe(f.label) } : {}) }
+      evidence.set(JSON.stringify(note), note)
+    }
+    const row = { v: 1, at: timestamp(), host: 'claude-code', session: await safe(e.sessionId), surface,
+      tool: surface === 'tool' ? await safe(e.tool) : null, args_sha256: args ? await argsHash(args) : null,
+      code, findings: [...evidence.values()], hosts, outcome, canary: store.on ? 'on' : 'off' }
+    try { await queue(() => appendExitLog(io, source.directory, row)) }
+    catch { console.warn('Axiom Shield could not append an exit audit row.') }
+    return row
+  }
+  function alert($, io, source, row) {
+    if (!settings.alert_command.length) return
+    if (activeAlerts >= 4) { console.warn('Axiom Shield exit alert capacity exhausted.'); return }
+    activeAlerts++
+    void (async () => {
+      try {
+        if (typeof $.process?.run !== 'function') throw new Error('No argv process API')
+        const result = await $.process.run(settings.alert_command, { stdin: canonical(row) + '\n', shell: false, timeoutMs: 5000 })
+        if (result?.exitCode !== 0) throw new Error('Exit alert failed')
+      } catch {
+        try { await queue(() => appendExitLog(io, source.directory, { ...row, at: timestamp(), alert_error: true })) }
+        catch { console.warn('Axiom Shield could not record an exit alert failure.') }
+      } finally { activeAlerts-- }
+    })()
+  }
+  async function inspect($, e, check) {
+    const io = hookIo($), args = input(e), source = await paths(io)
+    if (await protectAccess(io, args, source, e.tool)) return { deny: canaryProtected }
+    let store, storeError = false
+    try { store = await readCanarySet(io, source.canaryDir) }
+    catch { store = await makeCanarySet(null); storeError = true }
+    const ctx = { native: e.provider ? e.provider.plugin === 'engine' && e.provider.tier === 'core' : !e.tool.startsWith('mcp__'),
+      localPath: path => localPath(io, path), storeError }
+    const decision = await decideExit(e.tool, args, await replySettings(io), store, ctx)
+    const identity = callKey(e), prior = identity && approvedChecks.get(identity)
+    if (identity) approvedChecks.delete(identity)
+    if (decision.action === 'approve' && !check) {
+      if (prior?.tool === e.tool && prior.code === decision.code && prior.hash === await argsHash(args)) return {}
+      return { deny: decision.message }
+    }
+    if (decision.code !== 'EXIT_CLEAN') {
+      const row = await record(io, source, store, e, 'tool', decision.code, decision.findings,
+        { allow: 'seen', block: 'blocked', approve: 'asked' }[decision.action], decision.code === 'EXIT_ENGINE_ERROR' ? null : args, decision.hosts)
+      if (decision.action === 'block') alert($, io, source, row)
+    }
+    if (decision.action === 'block') return { deny: decision.message }
+    if (decision.action === 'approve') {
+      const hash = await argsHash(args)
+      if (!identity || !hash) return { deny: EXIT_ERROR }
+      if (approvedChecks.size >= 1000) approvedChecks.delete(approvedChecks.keys().next().value)
+      approvedChecks.set(identity, { tool: e.tool, code: decision.code, hash })
+      return { ask: { decision: 'ask', decider: 'person', reason: decision.message } }
+    }
+    return {}
+  }
+  return { inspect, reset: e => approvedChecks.delete(callKey(e)),
+    async *step($, e, next) {
+      const io = hookIo($)
+      const effective = await replySettings(io)
+      if (effective.reply_guard === 'off') return yield* next(e)
+      return yield* guardStep(next(e), async () => {
+        const source = await paths(io)
+        return { settings: effective, store: await readCanarySet(io, source.canaryDir) }
+      }, async (store, findings) => record(io, await paths(io), store, e, 'reply', 'EXIT_REPLY_REWRITTEN', findings, 'rewritten'))
+    } }
 }
 
 // Enforce pins for one offer or call; module state arrives as an argument.
@@ -98,12 +266,26 @@ export function register(on, options = {}) {
     if (configError) throw new Error('Invalid Shield configuration')
     return pinPaths(io, options.pin_dir)
   }
-  let settings
-  try { settings = loadTaintSettings(options) }
-  catch {
-    console.warn('Axiom Shield: invalid taint configuration; using strict/session.')
-    settings = loadTaintSettings({ taint_scope: 'session' })
+  let settings, modules, exitSettings
+  try {
+    modules = Object.hasOwn(options, 'modules') ? options.modules : modulesDefault
+    if (!Array.isArray(modules) || modules.some(name => !modulesDefault.includes(name))) throw new Error('Invalid Shield module')
+    settings = loadTaintSettings({ ...options, modules: modules.filter(name => name !== 'exit') })
   }
+  catch {
+    console.warn('Axiom Shield: invalid shared configuration; using strict/session and strict/hold/block.')
+    settings = loadTaintSettings({ taint_scope: 'session' })
+    modules = modulesDefault
+    exitSettings = { ...exitDefaults, exit_preset: 'strict' }
+  }
+  if (modules.includes('exit') && !exitSettings) try { exitSettings = loadExitConfig(options, settings) }
+  catch {
+    console.warn('Axiom Shield: invalid exit configuration; using strict/hold/block.')
+    const source = typeof options.canary_dir === 'string' && !options.canary_dir.includes('\0') ? options.canary_dir : ''
+    exitSettings = { ...exitDefaults, exit_preset: 'strict', canary_dir: source,
+      workspace_roots: settings.workspace_roots, allowed_hosts: settings.allowed_hosts }
+  }
+  const exit = exitSettings ? makeExit(exitSettings, location, queue) : null
   const pinning = settings.modules.includes('pinning')
   const taint = settings.modules.includes('taint') ? makeTaintHooks(settings, (io, row) => queue(async () => {
     const { directory } = await location(io)
@@ -126,26 +308,42 @@ export function register(on, options = {}) {
 
   const state = { gate, hidden, queue, location, pinning }
   if (pinning) on('tool.offer', async ($, e, next) => enforceHook(state, true, $, e, next)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
-  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, taint ? value => taint.observe(hookIo($), value, next) : next))
+  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, async value => {
+    const decision = exit ? await exit.inspect($, value, false) : null
+    if (decision?.deny) return { deny: decision.deny }
+    return taint ? taint.observe(hookIo($), value, next) : next(value)
+  }))
     .catch(($, e, next) => next.called ? next(e) : { deny: ENGINE_ERROR })
 
   if (taint) {
     on('turn.start', async ($, e, next) => { await taint.turn(hookIo($), e); return next(e) })
+  }
+  if (taint || exit) {
     on('tool.check', async ($, e, next) => {
+      exit?.reset(e)
       const decided = await next(e)
       if (decided?.decision === 'deny') {
-        try { return await taint.check(hookIo($), e, decided) }
+        try { return taint ? await taint.check(hookIo($), e, decided) : decided }
         catch { return decided }
       }
       const pin = await enforceHook(state, false, $, e, () => null)
       if (pin?.deny) return { decision: 'deny', reason: pin.deny }
-      return taint.check(hookIo($), e, decided)
+      const decision = exit ? await exit.inspect($, e, true) : null
+      if (decision?.deny) return { decision: 'deny', reason: decision.deny }
+      const candidate = decision?.ask ?? decided
+      return taint ? taint.check(hookIo($), e, candidate) : candidate
     }).catch(async ($, e, next) => {
       if (next.called) try {
         const decided = await next(e)
         if (decided?.decision === 'deny') return decided
       } catch { /* The downstream result is unavailable. */ }
-      return { decision: 'ask', decider: 'person' }
+      return exit ? { decision: 'deny', reason: EXIT_ERROR } : { decision: 'ask', decider: 'person' }
+    })
+  }
+  if (exit && (exitSettings.reply_guard !== 'off' || exitSettings.allowed_hosts_file)) {
+    on('turn.step', exit.step).catch(async function* () {
+      yield { kind: 'text', index: 0, text: WITHHELD }
+      return { answer: WITHHELD }
     })
   }
 
