@@ -133,10 +133,19 @@ export function register(on, options = {}) {
     on('turn.start', async ($, e, next) => { await taint.turn(hookIo($), e); return next(e) })
     on('tool.check', async ($, e, next) => {
       const decided = await next(e)
-      if (decided?.decision === 'deny') return taint.check(hookIo($), e, decided)
+      if (decided?.decision === 'deny') {
+        try { return await taint.check(hookIo($), e, decided) }
+        catch { return decided }
+      }
       const pin = await enforceHook(state, false, $, e, () => null)
       if (pin?.deny) return { decision: 'deny', reason: pin.deny }
       return taint.check(hookIo($), e, decided)
+    }).catch(async ($, e, next) => {
+      if (next.called) try {
+        const decided = await next(e)
+        if (decided?.decision === 'deny') return decided
+      } catch { /* The downstream result is unavailable. */ }
+      return { decision: 'ask', decider: 'person' }
     })
   }
 

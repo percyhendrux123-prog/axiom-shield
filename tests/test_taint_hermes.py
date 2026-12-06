@@ -10,10 +10,13 @@ import unittest
 from unittest.mock import patch
 
 from axiom_shield.cli import main
+from axiom_shield.hermes.taint_hook import TaintHooks
+from axiom_shield.taint.gate import Settings
 from axiom_shield.taint.log import TaintLog
 
 ROOT = Path(__file__).resolve().parents[1]
-BOARD_FIXTURES = [row for row in json.loads((ROOT / 'tests/vectors/taint.json').read_text()) if 'kanban_result' in row]
+VECTORS = json.loads((ROOT / 'tests/vectors/taint.json').read_text())
+BOARD_FIXTURES = [row for row in VECTORS if 'kanban_result' in row]
 
 
 def append_fixture(directory, worker):
@@ -219,6 +222,14 @@ class TaintHookTests(unittest.TestCase):
         self.pre(hooks, 'web_search')
         self.turn(hooks, '2')
         self.assertIn('TAINTED_SHELL', self.pre(hooks, 'terminal')['rule_key'])
+
+    def test_pre_tool_call_holds_when_session_lookup_raises(self):
+        row = next(row for row in VECTORS if row['name'] == 'hook-boundary-error')
+        hooks = TaintHooks(Settings(), self.pins, provenance=lambda tool: None)
+        with patch.object(hooks, '_session', side_effect=RuntimeError('Fixture')):
+            result = self.pre({'pre_tool_call': hooks.pre_tool_call}, row['hermes']['tool'], row['hermes']['args'])
+        self.assertEqual(result['action'], row['hook_error_action'])
+        self.assertIn('TAINT_ENGINE_ERROR', result['rule_key'])
 
     def test_log_parallel_and_no_follow(self):
         ctx = multiprocessing.get_context('spawn')

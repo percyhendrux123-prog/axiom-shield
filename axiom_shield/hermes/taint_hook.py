@@ -56,6 +56,14 @@ class TaintHooks:
         TaintLog(resolve_pin_dir(self.pin_dir)).append(record)
 
     def pre_tool_call(self, tool_name, args, **kw):
+        try:
+            return self._pre_tool_call(tool_name, args, **kw)
+        except Exception:
+            LOG.warning("Axiom Shield could not complete the taint pre-hook; holding for approval.")
+            decision = engine_error()
+            return {"action": "approve", "message": decision.message, "rule_key": decision.rule_key}
+
+    def _pre_tool_call(self, tool_name, args, **kw):
         key = self._session_id(kw)
         call_id = kw.get("tool_call_id")
         call_id = str(call_id) if call_id is not None else None

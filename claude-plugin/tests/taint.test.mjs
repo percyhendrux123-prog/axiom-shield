@@ -9,9 +9,11 @@ const logPath = `${pinDir}/taint.log`
 const secret = 'FIXTURE_RAW_VALUE'
 
 function fixture(options = {}) {
-  const files = new Map(), hooks = new Map(), versions = new Map()
+  const files = new Map(), hooks = new Map(), catches = new Map(), versions = new Map()
   let version = 0
-  register((event, ...args) => { hooks.set(event, args.at(-1)); return { catch() {} } }, { pin_dir: pinDir, ...options })
+  register((event, ...args) => {
+    hooks.set(event, args.at(-1)); return { catch(handler) { catches.set(event, handler) } }
+  }, { pin_dir: pinDir, ...options })
   const $ = {
     env: { get: key => key === 'HOME' ? '/fixture' : undefined },
     session: { cwd: () => '/fixture/work' },
@@ -45,7 +47,7 @@ function fixture(options = {}) {
       },
     },
   }
-  return { $, hooks, files,
+  return { $, hooks, catches, files,
     call: (event, result = { text: secret }) => hooks.get('tool.call')($, event, async () => result),
     check: (event, decided = { decision: 'allow', decider: 'default' }) => hooks.get('tool.check')($, event, async () => decided),
     turn: event => hooks.get('turn.start')($, event, e => e),
@@ -185,6 +187,21 @@ test('engine failure holds consequential calls and does not overwrite deny', asy
   assert.equal(response.decision, 'allow')
   const denied = { decision: 'deny', reason: 'existing' }
   assert.equal(await f.check({ ...bash, input: broken }, denied), denied)
+})
+
+test('tool.check registers a fail-closed catch that preserves a downstream deny', async () => {
+  const f = fixture()
+  const rows = JSON.parse(readFileSync(new URL('../../tests/vectors/taint.json', import.meta.url), 'utf8'))
+  const row = rows.find(row => row.name === 'hook-boundary-error')
+  const event = { ...bash, tool: row.claude.tool, input: row.claude.args }
+  const catcher = f.catches.get('tool.check')
+  assert.equal(typeof catcher, 'function')
+  const failure = Object.assign(async () => { throw new Error('Fixture') }, { called: true })
+  const result = await catcher(f.$, event, failure)
+  assert.equal(result.decision === 'ask' ? 'approve' : result.decision, row.hook_error_action)
+  assert.equal(result.decider, 'person')
+  const denied = { decision: 'deny', reason: 'existing' }
+  assert.equal(await catcher(f.$, event, Object.assign(async () => denied, { called: true })), denied)
 })
 
 test('pin store protection remains first even when only taint is enabled', async () => {

@@ -799,6 +799,61 @@
     }
   },
   {
+    "name": "unbalanced-shell-quote",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ssh user@example.net \""
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ssh user@example.net \""
+      }
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "hook-boundary-error",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "hook_error_action": "approve",
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
     "name": "web-plain-strict",
     "hermes": {
       "tool": "web_extract",

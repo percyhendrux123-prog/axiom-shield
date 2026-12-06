@@ -16,6 +16,7 @@ _IGNORABLE = re.compile(r"[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u31
 _REMOTE = re.compile(r"(?:[\w.+-]+@)?(\[[0-9a-fA-F:]+\]|[\w.-]+)(:.*)?\Z")
 _GIT = re.compile(r"\bgit@(\[[0-9a-fA-F:]+\]|[\w.-]+):")
 SEPARATOR = re.compile(r"^[;&|()\n]+$")
+_FALLBACK_WORD = re.compile(r'''(?:"[^"]*"|'[^']*'|[^\s;&|()"'])+|[;&|()\n]+''')
 
 
 def _domain(host):
@@ -110,7 +111,7 @@ def shell_words(text):
         lexer.whitespace = " \t\r"
         return list(lexer)
     except ValueError:
-        return []
+        return [word.replace("'", "").replace('"', "") for word in _FALLBACK_WORD.findall(text)]
 
 
 def shell_hosts(text):

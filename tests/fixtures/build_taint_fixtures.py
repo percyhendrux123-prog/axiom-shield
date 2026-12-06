@@ -159,6 +159,9 @@ def vectors():
                                   ('git', 'git clone git@www.example.org:fixture', ('www.example.org',)),
                                   ('outside-cat', 'cat /fixture/outside', ()), ('outside-sed', 'sed -n 1p ../outside /fixture/outside', ())]:
         yield terminal(f'fetch-{kind}', command, source='shell_fetch', cats=('shell',), hosts=hosts, new=hosts, code='TAINTED_SHELL', settings={'preset': 'quiet'})
+    yield terminal('unbalanced-shell-quote', 'ssh user@example.net "', source='shell_fetch', cats=('shell',),
+                   hosts=['example.net'], new=['example.net'], code='TAINTED_SHELL')
+    yield terminal('hook-boundary-error', 'ls', cats=('shell',), code='TAINTED_SHELL', hook_error_action='approve')
     for name, url, host, plain in [('plain', 'https://example.net/fixture', 'example.net', True),
                                     ('query', 'https://example.net/fixture?q=sample', 'example.net', False),
                                     ('empty-query', 'https://example.net/fixture?', 'example.net', False),
