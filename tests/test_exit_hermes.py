@@ -137,7 +137,12 @@ class ExitHookTests(unittest.TestCase):
 
     def test_legacy_host_registers_after_delivery_transform(self):
         self.seed()
-        with self.assertLogs(level='WARNING') as warnings:
+
+        class LegacyHost(m1.FakeHost):
+            def register_hook(self, key, hook):
+                super().register_hook(key, hook)
+
+        with patch.object(m1, 'FakeHost', LegacyHost), self.assertLogs(level='WARNING') as warnings:
             hooks = m1.TaintHookTests.host(self, modules=['exit'])
         self.assertIn('does not expose hold_stream', '\n'.join(warnings.output))
         render = hooks['transform_llm_output']

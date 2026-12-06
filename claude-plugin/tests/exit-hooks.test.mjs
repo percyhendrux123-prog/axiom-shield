@@ -166,7 +166,10 @@ test('exit log and alert record unverified mode when the host omits mode', async
     const { mode, ...info } = await stat(...args)
     return info
   }
-  f.host.fs.write = (path, value, { ifVersion } = {}) => write(path, value, { ifVersion })
+  f.host.fs.write = (path, value, opts) => {
+    assert.ok(!Object.hasOwn(opts, 'mode'), 'Mods write does not accept a mode option')
+    return write(path, value, opts)
+  }
   const [out] = await step(f, [{ kind: 'text', index: 0, text: marker }], { answer: marker })
   assert.ok(!out[0].text.includes(marker))
   await f.fire('tool.call', event('Bash', { command: marker }))

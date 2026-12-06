@@ -34,7 +34,9 @@ function filesystem({ exists, read, stat, lstat, write, rename, remove }) {
     replace: async (path, contents, mode, withoutMode) => {
       const suffix = Array.from(crypto.getRandomValues(new Uint32Array(4)), x => x.toString(16).padStart(8, '0')).join('')
       const temp = `${path}.shield-${suffix}`
-      const created = await write(temp, contents, { ifVersion: 0, ...(mode ? { mode } : {}) })
+      // Mods writes do not have a mode option. Validate any mode the host
+      // reports on the resulting file before renaming it into place.
+      const created = await write(temp, contents, { ifVersion: 0 })
       if (!created.isSet) throw new Error('Shield temporary file already exists')
       let version = created.version
       try {

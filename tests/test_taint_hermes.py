@@ -32,7 +32,7 @@ class FakeHost:
     def get_config(self, key, *, default):
         return self.config.get(key, default)
 
-    def register_hook(self, key, hook):
+    def register_hook(self, key, hook, *, hold_stream=False):
         self.hooks[key] = hook
 
 
