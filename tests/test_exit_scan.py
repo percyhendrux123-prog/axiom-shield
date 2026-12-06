@@ -1,0 +1,98 @@
+import base64
+import hashlib
+import json
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from urllib.parse import quote
+
+WET = json.loads((Path(__file__).parent / 'vectors/wetpaint_compat.json').read_text())
+KEY = bytes.fromhex(WET['key_hex'])
+FIRST = WET['vectors'][0]
+MARKER = 'SYNTHETIC-SHIELD-MARKER'
+
+
+class ScanTests(unittest.TestCase):
+    def setUp(self):
+        from axiom_shield.exit.canary import CanarySet
+        self.store = CanarySet(KEY, ((FIRST['sid'], 'fixture', ('key', 'fact')),), (('literal', MARKER),))
+
+    def test_vendor_rules(self):
+        from axiom_shield.vendor.keyleash_rules import RULES
+        root = Path(__file__).resolve().parents[1]
+        hashes = re.findall(r'^- `([^`]+)` — sha256 `([0-9a-f]{64})`$', (root / 'VENDOR.md').read_text(), re.M)
+        self.assertEqual(len(hashes), 2)
+        for path, expected in hashes:
+            self.assertEqual(hashlib.sha256((root / path).read_bytes()).hexdigest(), expected)
+        source = re.findall(r'\x27, /(.+)/g(i?)\]', (root / 'spec/vendor-src/keyleash-rules.js').read_text())
+        self.assertEqual([(pattern, bool(flag)) for pattern, flag in source], [(r[2], r[3]) for r in RULES])
+
+    def test_compatibility(self):
+        from axiom_shield.exit.canary import mint_key, mint_fact, verify_key
+        for row in WET['vectors']:
+            self.assertEqual(mint_key(KEY, row['sid']), row['canary_key'])
+            self.assertEqual(mint_fact(KEY, row['sid']), row['canary_fact'])
+            self.assertTrue(verify_key(KEY, row['canary_key']))
+        for value in WET['not_ours']:
+            self.assertFalse(verify_key(KEY, value))
+
+    def test_views_preserve_source_span(self):
+        from axiom_shield.exit.decode import views
+        key = FIRST['canary_key']
+        enc = ''.join('%%%02x' % ord(c) for c in key)
+        for value in (key, key.upper(), enc, quote(enc, safe=''), base64.b64encode(key.encode()).decode(),
+                      base64.urlsafe_b64encode(base64.b64encode(key.encode())).decode().rstrip('='),
+                      key.encode().hex(), '\u200b'.join(key), ''.join(chr(ord(c) + 65248) for c in key),
+                      key.replace('_', ' / '), base64.urlsafe_b64encode(key.encode()).decode().rstrip('=')):
+            with self.subTest(shape=len(value)):
+                text = f'Keep / {value} / this'
+                found = [f for v in views(text) for f in self.store.find_canaries(v)]
+                self.assertTrue(any(text[f.start:f.end] == value for f in found))
+
+    def test_digit_window_and_literal(self):
+        from axiom_shield.exit.decode import views
+        digits = FIRST['canary_fact'][-13:-1]
+        for text, expected in [(' - '.join((digits[:4], digits[4:8], digits[8:])), 'canary_fact'),
+                               (digits[:6] + 'A' * 35 + digits[6:], None), ('The Oxhollow archive', None),
+                               (MARKER.lower().replace('-', ' . '), 'canary_literal')]:
+            self.assertEqual({f.kind for v in views(text) for f in self.store.find_canaries(v)}, {expected} if expected else set())
+
+    def test_secret_precedence_and_carveout(self):
+        from axiom_shield.exit.decode import views
+        from axiom_shield.exit.secrets import find_secrets
+        for token, expect in ((FIRST['canary_key'], set()), (WET['not_ours'][0], {'wetpaint'}),
+                              ('Authorization: Bearer ' + 'Q' * 16, {'http_auth'}),
+                              ('Authorization: Bearer {{' + 'Q' * 16 + '}}', set()),
+                              ('api_key=' + 'Q' * 16, {'possible'}), ('sk-' + 'ant-' + 'example' + 'Q' * 24, set())):
+            self.assertEqual({f.rule for v in views(token) for f in find_secrets(v, self.store)}, expect)
+
+    def test_scan_caps(self):
+        from axiom_shield.exit.decode import views, ScanError
+        for text in ('é' * (2**19 + 1), ' '.join(base64.b64encode(f'Synthetic fixture record {i:04d}'.encode()).decode() for i in range(80))):
+            with self.assertRaises(ScanError):
+                views(text)
+
+    def test_store_permissions_and_no_values_in_issue_records(self):
+        from axiom_shield.exit.canary import CanaryStore
+        with TemporaryDirectory() as tmp:
+            store = CanaryStore(tmp)
+            self.assertFalse(store.load().key)
+            store.init()
+            key = store.key_path.read_bytes()
+            self.assertEqual(len(key), 32)
+            store.init()
+            self.assertEqual(store.key_path.read_bytes(), key)
+            minted, fact = store.new('fixture')
+            self.assertNotIn(minted, store.path.read_text())
+            self.assertNotIn(fact, store.path.read_text())
+            store.add_literal('literal', MARKER)
+            snapshot = store.load()
+            self.assertEqual(snapshot.literals, (('literal', MARKER),))
+            for path in (store.path, store.key_path):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(ValueError):
+                store.add_literal('fixture', 'short')
+            store.key_path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                store.load()
