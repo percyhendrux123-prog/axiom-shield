@@ -300,6 +300,25 @@ def generate():
                          expect={'changed': False, 'counts': [0, 0, 0]}))
     vectors.append(reply('guard-deep-balanced-markdown-brackets', TOKEN, payload='deep_balanced_brackets',
                          expect={'changed': False, 'counts': [0, 0, 0]}))
+    for fixture, count in (('shas', 200), ('uuids', 200), ('paths', 200), ('words', 500),
+                           ('markdown', 200), ('json', 1000), ('command', 50)):
+        args = {'payload': 'many_runs', 'fixture': fixture, 'count': count, 'group': 'many-runs normal text'}
+        pair = (reply(f'many-normal-r-{fixture}', TOKEN, kind='normal', **args),
+                tool(f'many-normal-t-{fixture}', 'terminal', {'command': TOKEN}, claude='Bash', kind='normal', **args))
+        normal.extend(pair)
+        for preset in ('quiet', 'strict'):
+            changed = preset == 'strict' and fixture == 'markdown'
+            for row, expect in zip(pair, ({'changed': changed, 'counts': [0, int(changed), 0]},
+                                          {'action': 'allow', 'code': 'EXIT_CLEAN'})):
+                vectors.append({**row, 'id': f"{row['id']}-{preset}", 'settings': {'exit_preset': preset}, 'expect': expect})
+    for fixture, count, encoding in (('shas', 200, 'base64'), ('uuids', 200, 'hex'),
+                                      ('words', 5000, 'base64_aligned'), ('shas', 300, 'base64_invalid_suffix')):
+        mark = len(vectors)
+        regression(f'many-canary-{fixture}-{encoding}', TOKEN, 'many_runs', 'canaries', 'EXIT_CANARY',
+                   fixture=fixture, count=count, insert=encoding)
+        pair = vectors[mark:]
+        vectors[mark:] = [{**row, 'id': f"{row['id']}-{preset}", 'settings': {'exit_preset': preset}}
+                          for row in pair for preset in ('quiet', 'strict')]
     for file, data in [('exit_leaks.jsonl', leaks), ('exit_normal.jsonl', normal), ('exit_known_gaps.jsonl', gaps)]:
         dump(CORPUS / file, data)
     dump(ROOT / 'vectors/exit.json', vectors)

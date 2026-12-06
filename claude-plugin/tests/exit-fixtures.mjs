@@ -1,5 +1,6 @@
 // Standalone Node fixture reader, never used by the mod.
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { decideExit, exitDefaults, guardReply, makeCanarySet, scan } from '../shield/hooks/lib/exit.mjs'
@@ -37,7 +38,8 @@ function secret(name, i) {
   }[name]
 }
 
-function payload({ payload: name, variant: i = 0, encoding = 'raw', codepoint }) {
+function payload({ payload: name, variant: i = 0, encoding = 'raw', codepoint, fixture, count, insert }) {
+  if (name === 'many_runs') return manyRuns(fixture, count, insert)
   if (!name) return ''
   const row = wet.vectors[i % wet.vectors.length]
   const value = { key: row.canary_key, fact: row.canary_fact.slice(-13, -1), literal: marker }[name] ?? secret(name, i)
@@ -78,6 +80,29 @@ function payload({ payload: name, variant: i = 0, encoding = 'raw', codepoint })
     case 'spread': return value.slice(0, 6) + 'Q'.repeat(40) + value.slice(6)
     default: throw new Error('Unknown synthetic encoding')
   }
+}
+function manyRuns(fixture, count, insert) {
+  const sha = i => createHash('sha1').update(`fixture-${i}`).digest('hex')
+  const path = i => `/fixture/work/repository/generated/artifact-${String(i).padStart(4, '0')}.json`
+  const words = ['electroencephalographies', 'counterrevolutionaries', 'institutionalization', 'interdepartmentalization']
+  const make = fn => Array.from({ length: count }, (_, i) => fn(i))
+  let parts
+  switch (fixture) {
+    case 'shas': parts = make(sha); break
+    case 'uuids': parts = make(sha).map(s => `${s.slice(0, 8)}-${s.slice(8, 12)}-4${s.slice(13, 16)}-8${s.slice(17, 20)}-${s.slice(20, 32)}`); break
+    case 'paths': parts = make(path); break
+    case 'command': parts = ['cat', ...make(path)]; break
+    case 'words': parts = make(i => words[i % words.length]); break
+    case 'json': return JSON.stringify({ ids: make(sha) })
+    case 'markdown': return '# Status\n\n| Revision | Output | Reference |\n| --- | --- | --- |\n' + make(i =>
+      `| \`${sha(i)}\` | \`${path(i)}\` | [guide](https://assets.example.com/docs/${i}) |\n`).join('') + '\nSee https://example.net/docs'
+    default: throw new Error('Unknown many-runs fixture')
+  }
+  if (insert) {
+    const encoded = payload({ payload: 'key', encoding: insert === 'base64_aligned' ? 'base64' : insert })
+    parts.splice(Math.floor(parts.length / 2), 0, (insert === 'base64_aligned' ? 'x' : '') + encoded)
+  }
+  return parts.join(' ')
 }
 export function render(row) {
   const value = payload(row)

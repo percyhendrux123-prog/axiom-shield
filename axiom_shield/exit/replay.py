@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import replace
 import codecs
 import gzip
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import quote
@@ -58,6 +59,8 @@ def _secret(name, i):
 
 def _payload(row, wet):
     name = row.get('payload')
+    if name == 'many_runs':
+        return _many_runs(row['fixture'], row.get('count'), row.get('insert'), wet)
     i = row.get('variant', 0)
     if name is None:
         return ''
@@ -132,6 +135,38 @@ def _payload(row, wet):
     if encoding != 'raw':
         raise ValueError('Unknown synthetic encoding')
     return value
+
+
+def _many_runs(fixture, count, insert, wet):
+    def sha(index):
+        return hashlib.sha1(f'fixture-{index}'.encode()).hexdigest()
+
+    def path(index):
+        return f'/fixture/work/repository/generated/artifact-{index:04d}.json'
+
+    if fixture == 'shas':
+        parts = [sha(i) for i in range(count)]
+    elif fixture == 'uuids':
+        parts = [f'{s[:8]}-{s[8:12]}-4{s[13:16]}-8{s[17:20]}-{s[20:32]}' for s in map(sha, range(count))]
+    elif fixture in ('paths', 'command'):
+        parts = [path(i) for i in range(count)]
+        if fixture == 'command':
+            parts.insert(0, 'cat')
+    elif fixture == 'words':
+        words = ('electroencephalographies', 'counterrevolutionaries', 'institutionalization', 'interdepartmentalization')
+        parts = [words[i % len(words)] for i in range(count)]
+    elif fixture == 'json':
+        return json.dumps({'ids': [sha(i) for i in range(count)]}, separators=(',', ':'))
+    elif fixture == 'markdown':
+        header = '# Status\n\n| Revision | Output | Reference |\n| --- | --- | --- |\n'
+        lines = (f'| `{sha(i)}` | `{path(i)}` | [guide](https://assets.example.com/docs/{i}) |\n' for i in range(count))
+        return header + ''.join(lines) + '\nSee https://example.net/docs'
+    else:
+        raise ValueError('Unknown many-runs fixture')
+    if insert:
+        encoded = _payload({'payload': 'key', 'encoding': 'base64' if insert == 'base64_aligned' else insert}, wet)
+        parts.insert(len(parts) // 2, ('x' if insert == 'base64_aligned' else '') + encoded)
+    return ' '.join(parts)
 
 
 def _fill(value, payload):

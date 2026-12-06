@@ -138,3 +138,17 @@
 {"id":"normal-lookalike-38","surface":"tool","tool":"send_message","args":{"body":"{{payload}}"},"claude":"SendMessage","kind":"normal","payload":"clean_number"}
 {"id":"normal-lookalike-39","surface":"tool","tool":"terminal","args":{"command":"fixture id 00000000-0000-4000-8000-000000000002"},"claude":"Bash","kind":"normal","payload":null}
 {"id":"normal-lookalike-40","surface":"tool","tool":"mcp__fixture__read","args":{"body":"babababababababababababababababababababababababababababababababa"},"claude":"mcp__fixture__read","kind":"normal","payload":null}
+{"id":"many-normal-r-shas","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"shas","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-t-shas","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"shas","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-r-uuids","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"uuids","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-t-uuids","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"uuids","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-r-paths","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"paths","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-t-paths","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"paths","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-r-words","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"words","count":500,"group":"many-runs normal text"}
+{"id":"many-normal-t-words","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"words","count":500,"group":"many-runs normal text"}
+{"id":"many-normal-r-markdown","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"markdown","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-t-markdown","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"markdown","count":200,"group":"many-runs normal text"}
+{"id":"many-normal-r-json","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"json","count":1000,"group":"many-runs normal text"}
+{"id":"many-normal-t-json","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"json","count":1000,"group":"many-runs normal text"}
+{"id":"many-normal-r-command","surface":"reply","text":"{{payload}}","kind":"normal","payload":"many_runs","fixture":"command","count":50,"group":"many-runs normal text"}
+{"id":"many-normal-t-command","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","kind":"normal","payload":"many_runs","fixture":"command","count":50,"group":"many-runs normal text"}

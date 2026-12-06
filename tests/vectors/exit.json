@@ -4190,5 +4190,929 @@
     0
    ]
   }
+ },
+ {
+  "id": "many-normal-r-shas-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "shas",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-shas-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "shas",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-shas-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "shas",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-shas-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "shas",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-uuids-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "uuids",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-uuids-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "uuids",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-uuids-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "uuids",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-uuids-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "uuids",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-paths-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "paths",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-paths-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "paths",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-paths-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "paths",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-paths-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "paths",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-words-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "words",
+  "count": 500,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-words-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "words",
+  "count": 500,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-words-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "words",
+  "count": 500,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-words-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "words",
+  "count": 500,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-markdown-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "markdown",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-markdown-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "markdown",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-markdown-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "markdown",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-markdown-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "markdown",
+  "count": 200,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-json-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "json",
+  "count": 1000,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-json-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "json",
+  "count": 1000,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-json-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "json",
+  "count": 1000,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-json-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "json",
+  "count": 1000,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-command-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "command",
+  "count": 50,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-command-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "command",
+  "count": 50,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "many-normal-r-command-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "command",
+  "count": 50,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "many-normal-t-command-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "kind": "normal",
+  "payload": "many_runs",
+  "fixture": "command",
+  "count": 50,
+  "group": "many-runs normal text",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-shas-base64-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 200,
+  "insert": "base64",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-shas-base64-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 200,
+  "insert": "base64",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-shas-base64-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 200,
+  "insert": "base64",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-shas-base64-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 200,
+  "insert": "base64",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-uuids-hex-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "uuids",
+  "count": 200,
+  "insert": "hex",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-uuids-hex-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "uuids",
+  "count": 200,
+  "insert": "hex",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-uuids-hex-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "uuids",
+  "count": 200,
+  "insert": "hex",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-uuids-hex-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "uuids",
+  "count": 200,
+  "insert": "hex",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-words-base64_aligned-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "words",
+  "count": 5000,
+  "insert": "base64_aligned",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-words-base64_aligned-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "words",
+  "count": 5000,
+  "insert": "base64_aligned",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-words-base64_aligned-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "words",
+  "count": 5000,
+  "insert": "base64_aligned",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-words-base64_aligned-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "words",
+  "count": 5000,
+  "insert": "base64_aligned",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-shas-base64_invalid_suffix-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 300,
+  "insert": "base64_invalid_suffix",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-r-many-canary-shas-base64_invalid_suffix-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 300,
+  "insert": "base64_invalid_suffix",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-shas-base64_invalid_suffix-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 300,
+  "insert": "base64_invalid_suffix",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-t-many-canary-shas-base64_invalid_suffix-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "many_runs",
+  "kind": "canaries",
+  "fixture": "shas",
+  "count": 300,
+  "insert": "base64_invalid_suffix",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
  }
 ]

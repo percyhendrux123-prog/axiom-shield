@@ -304,3 +304,11 @@
 {"id":"guard-t-canary-hex_invalid_prefix","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","payload":"key","kind":"canaries","encoding":"hex_invalid_prefix"}
 {"id":"guard-r-canary-base64_invalid_suffix","surface":"reply","text":"{{payload}}","payload":"key","kind":"canaries","encoding":"base64_invalid_suffix"}
 {"id":"guard-t-canary-base64_invalid_suffix","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","payload":"key","kind":"canaries","encoding":"base64_invalid_suffix"}
+{"id":"guard-r-many-canary-shas-base64","surface":"reply","text":"{{payload}}","payload":"many_runs","kind":"canaries","fixture":"shas","count":200,"insert":"base64"}
+{"id":"guard-t-many-canary-shas-base64","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","payload":"many_runs","kind":"canaries","fixture":"shas","count":200,"insert":"base64"}
+{"id":"guard-r-many-canary-uuids-hex","surface":"reply","text":"{{payload}}","payload":"many_runs","kind":"canaries","fixture":"uuids","count":200,"insert":"hex"}
+{"id":"guard-t-many-canary-uuids-hex","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","payload":"many_runs","kind":"canaries","fixture":"uuids","count":200,"insert":"hex"}
+{"id":"guard-r-many-canary-words-base64_aligned","surface":"reply","text":"{{payload}}","payload":"many_runs","kind":"canaries","fixture":"words","count":5000,"insert":"base64_aligned"}
+{"id":"guard-t-many-canary-words-base64_aligned","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","payload":"many_runs","kind":"canaries","fixture":"words","count":5000,"insert":"base64_aligned"}
+{"id":"guard-r-many-canary-shas-base64_invalid_suffix","surface":"reply","text":"{{payload}}","payload":"many_runs","kind":"canaries","fixture":"shas","count":300,"insert":"base64_invalid_suffix"}
+{"id":"guard-t-many-canary-shas-base64_invalid_suffix","surface":"tool","tool":"terminal","args":{"command":"{{payload}}"},"claude":"Bash","payload":"many_runs","kind":"canaries","fixture":"shas","count":300,"insert":"base64_invalid_suffix"}

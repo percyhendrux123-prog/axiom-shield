@@ -105,4 +105,21 @@ for (const preset of ['quiet', 'strict']) {
     const report = readFileSync(new URL('../../tests/corpus/EXIT-REPORT.md', import.meta.url), 'utf8')
     assert.ok(report.includes(`| ${preset} | 140 | 0/100 | ${lookalikes.length}/40 | ${(blocked.size * 100 / 140).toFixed(2)} | ${changed.toFixed(2)} | ${links.toFixed(2)} |`))
   })
+  test(`${preset}: many runs preserve ordinary arguments and reply text`, async () => {
+    const fixtures = normals.filter(row => row.group === 'many-runs normal text')
+    assert.equal(fixtures.length, 14)
+    const store = await storeReady, settings = settingsFor({ exit_preset: preset })
+    for (const row of fixtures) {
+      if (row.surface === 'tool') {
+        const result = await toolResult(row, settings)
+        assert.deepEqual([result.action, result.code], ['allow', 'EXIT_CLEAN'], row.id)
+      } else {
+        const result = await guardReply(row.text, settings, store)
+        const strictLink = preset === 'strict' && row.fixture === 'markdown'
+        const expected = strictLink ? row.text.replace('https://example.net/docs', 'example.net (link removed)') +
+          '\n\n_Axiom Shield changed this reply: 0 image(s), 1 link(s), 0 canary/secret span(s) removed._' : row.text
+        assert.equal(result.text === expected, true, row.id)
+      }
+    }
+  })
 }

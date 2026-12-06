@@ -2,12 +2,34 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+from time import perf_counter
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReplayTests(unittest.TestCase):
+    def test_many_runs_remain_clean_and_fast(self):
+        from axiom_shield.exit.replay import CORPORA, fixture_store, read_rows, render, vector_result
+        wet, _ = fixture_store()
+        cases = [row for row in read_rows(CORPORA / 'exit_normal.jsonl') if row.get('group') == 'many-runs normal text']
+        self.assertEqual(len(cases), 14)
+        for preset in ('quiet', 'strict'):
+            for row in cases:
+                with self.subTest(preset=preset, case=row['id']):
+                    source = render(row, wet).get('text')
+                    start = perf_counter()
+                    result = vector_result({**row, 'settings': {'exit_preset': preset}})
+                    self.assertLess(perf_counter() - start, 1.0)
+                    if source is None:
+                        self.assertEqual((result['action'], result['code']), ('allow', 'EXIT_CLEAN'))
+                    elif row['fixture'] == 'markdown' and preset == 'strict':
+                        from axiom_shield.exit.reply import with_footer
+                        self.assertEqual(result['text'], with_footer(source.replace('https://example.net/docs',
+                                                                                   'example.net (link removed)'), (0, 1, 0)))
+                    else:
+                        self.assertEqual(result['text'], source)
+
     def test_synthetic_attack_and_friction_metrics(self):
         from axiom_shield.exit.replay import CORPORA, read_rows, replay, report
         for preset in ('quiet', 'strict'):
