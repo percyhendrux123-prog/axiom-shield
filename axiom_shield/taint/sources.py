@@ -134,6 +134,8 @@ def trusted_kanban(result, trusted):
         task = data.get("task", data)
         if not isinstance(task, dict) or task.get("created_by") not in trusted:
             return False
+        if {"task", "tasks"} & task.keys():
+            return False
         if "created_by" in data and data["created_by"] not in trusted:
             return False
         for keys, field in (({"comments"}, "author"), ({"parent_handoffs", "parents"}, "assignee")):

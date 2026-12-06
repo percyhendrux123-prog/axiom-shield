@@ -11,11 +11,13 @@ class Session:
     turn: str = ""
     seen_hosts: set = field(default_factory=set)
     pending: dict = field(default_factory=dict)
+    tracked_calls: set = field(default_factory=set)
     _sources: list = field(default_factory=list)
     _provisional: dict = field(default_factory=dict)
     _confirmed: int = 0
     _sequence: int = 0
     _owner_turns: set = field(default_factory=set)
+    _last_numeric_turn: int = -1
 
     @property
     def tainted(self):
@@ -33,6 +35,11 @@ class Session:
 
     def start_turn(self, turn, scope):
         if turn and turn not in self._owner_turns:
+            if turn.isascii() and turn.isdecimal() and len(turn) <= 32:
+                sequence = int(turn)
+                if sequence <= self._last_numeric_turn:
+                    return
+                self._last_numeric_turn = sequence
             self._owner_turns.add(turn)
             self.turn = turn
             if scope == "turn":

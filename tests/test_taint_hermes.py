@@ -151,6 +151,24 @@ class TaintHookTests(unittest.TestCase):
         hooks['pre_llm_call'](turn_id='other', user_message='fixture', **anonymous)
         self.assertIsNotNone(hooks['pre_tool_call']('terminal', {'command': 'ls'}, **anonymous))
 
+    def test_numeric_turn_order_rejects_an_unseen_older_turn(self):
+        hooks = self.host()
+        self.turn(hooks, '2')
+        self.pre(hooks, 'web_search')
+        self.turn(hooks, '1')
+        self.assertIsNotNone(self.pre(hooks, 'terminal'))
+
+    def test_reused_tool_id_never_clears_provisional_taint(self):
+        hooks = self.host(trusted_agents=['owner'])
+        args = {'task_id': 'fixture'}
+        self.turn(hooks, '1')
+        for turn in ('1', '2', '3'):
+            self.turn(hooks, turn)
+            self.pre(hooks, 'kanban_show', args, call_id='reused')
+        hooks['post_tool_call']('kanban_show', args, session_id='fixture', tool_call_id='reused', status='ran',
+                                result={'created_by': 'owner', 'comments': [], 'parents': []})
+        self.assertIsNotNone(self.pre(hooks, 'terminal'))
+
     def test_outcomes_hash_only_and_host_learning(self):
         hooks = self.host()
         source_args = {'urls': ['https://example.com/path?note=SOURCE_FIXTURE_MARKER']}

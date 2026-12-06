@@ -1777,6 +1777,42 @@
     }
   },
   {
+    "name": "idna-ignorable-is-unparsed",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://fa͏ß.example.net/fixture"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://fa͏ß.example.net/fixture"
+      }
+    },
+    "settings": {
+      "allowed_hosts": [
+        "xn--fa-hia.example.net"
+      ]
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "<unparsed>"
+      ],
+      "new_hosts": [
+        "<unparsed>"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
     "name": "read-local.txt",
     "hermes": {
       "tool": "read_file",

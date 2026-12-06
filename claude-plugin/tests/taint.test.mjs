@@ -135,6 +135,24 @@ test('delayed and identity-less turn events cannot clear active taint', async ()
   assert.equal((await f.check({ ...bash, sessionId: undefined })).decision, 'ask')
 })
 
+test('an unseen older numeric turn does not clear taint', async () => {
+  const f = fixture()
+  await f.turn({ sessionId: 'fixture', turnId: '2' })
+  await f.call(web)
+  await f.turn({ sessionId: 'fixture', turnId: '1' })
+  assert.equal((await f.check(bash)).decision, 'ask')
+})
+
+test('dispatch reclassifies a checked read after its realpath changes', async () => {
+  const f = fixture()
+  const read = { tool: 'Read', input: { file_path: 'notes' }, sessionId: 'fixture', toolCallId: 'fixture-read' }
+  assert.equal((await f.check(read)).decision, 'allow')
+  const stat = f.$.fs.stat
+  f.$.fs.stat = (path, init) => path === '/fixture/work/notes' ? { realPath: '/fixture/outside' } : stat(path, init)
+  await f.call(read)
+  assert.equal((await f.check(bash)).decision, 'ask')
+})
+
 test('sub-agent identity taints its own actions, Agent result also taints the parent', async () => {
   const f = fixture()
   assert.equal((await f.check({ ...bash, agentId: 'child' })).decision, 'ask')

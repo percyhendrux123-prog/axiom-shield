@@ -11,6 +11,8 @@ _SEARCH = {"web_search", "WebSearch", "x_search"}
 _DEFAULT_PORT = {"http": 80, "https": 443, "ws": 80, "wss": 443, "ftp": 21, "ssh": 22}
 _URL = re.compile(r"(?:https?|wss?|ftp)://[^\s<>\"'`]*", re.I)
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+# Default ignorables that can survive the letter/mark/number filter.
+_IGNORABLE = re.compile(r"[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u3164\uffa0\ufe00-\ufe0f\U000e0100-\U000e01ef]")
 _REMOTE = re.compile(r"(?:[\w.+-]+@)?(\[[0-9a-fA-F:]+\]|[\w.-]+)(:.*)?\Z")
 _GIT = re.compile(r"\bgit@(\[[0-9a-fA-F:]+\]|[\w.-]+):")
 SEPARATOR = re.compile(r"^[;&|()\n]+$")
@@ -18,6 +20,8 @@ SEPARATOR = re.compile(r"^[;&|()\n]+$")
 
 def _domain(host):
     # Use non-transitional A-labels: e.g. ß must not silently alias ASCII ss.
+    if _IGNORABLE.search(host):
+        return UNPARSED
     name = normalize("NFKC", host.replace("\u3002", ".").replace("\uff61", ".")).lower().removesuffix(".")
     labels = []
     for label in name.split("."):

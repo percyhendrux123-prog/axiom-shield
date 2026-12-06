@@ -36,7 +36,7 @@ export function loadTaintSettings(options) {
 
 const defaultPort = new Map([['http', 80], ['https', 443], ['ws', 80], ['wss', 443], ['ftp', 21], ['ssh', 22]])
 export function normalizeHost(authority, scheme = '') {
-  if (typeof authority !== 'string' || !authority || /[\s/\\@?#%\x00-\x1f\x7f]/.test(authority)) return UNPARSED
+  if (typeof authority !== 'string' || !authority || /[\s/\\@?#%\x00-\x1f\x7f]|\p{Default_Ignorable_Code_Point}/u.test(authority)) return UNPARSED
   const match = /^(\[[^\]]+\]|[^:\[\]]+)(?::([0-9]+))?$/.exec(authority)
   if (!match) return UNPARSED
   try {
@@ -228,7 +228,7 @@ export function makeTaintHooks(settings, append) {
   async function getState($, e) {
     const key = JSON.stringify([sessionId(e), e.agentId ?? null])
     const current = sessions.get(key) ?? { cwd: await $.session.cwd(), turn: '', seen_hosts: new Set(), sources: [], sources_total: 0,
-      checks: new Map(), turns: new Set(), revision: 0, agentTainted: false }
+      checks: new Map(), turns: new Set(), lastNumericTurn: -1n, revision: 0, agentTainted: false }
     sessions.delete(key)
     sessions.set(key, current)
     if (sessions.size > 1000) sessions.delete(sessions.keys().next().value)
@@ -258,6 +258,11 @@ export function makeTaintHooks(settings, append) {
       const id = String(e.turnId ?? '')
       const session = sessionId(e)
       if (!id || !session || state.turns.has(id)) return
+      if (/^[0-9]{1,32}$/.test(id)) {
+        const sequence = BigInt(id)
+        if (sequence <= state.lastNumericTurn) return
+        state.lastNumericTurn = sequence
+      }
       state.turns.add(id)
       for (const [key, part] of sessions) if (JSON.parse(key)[0] === session) {
         part.turn = id
@@ -292,16 +297,16 @@ export function makeTaintHooks(settings, append) {
         }
         // No check-time mark without correlation: tool.call will pessimistically mark before next().
         if (id !== null) state.checks.delete(id)
+        let kind
         if (id !== null && argsHash !== null) {
-          let kind
-          try { kind = same ? null : await sourceKind(e.tool, args, ctx) }
+          try { kind = same ? previous.kind : await sourceKind(e.tool, args, ctx) }
           catch { kind = 'engine_error' }
-          if (kind) await note(state, kind, e.tool, args)
+          if (kind && !same) await note(state, kind, e.tool, args)
         }
         if (row) await append($, row)
         if (id !== null && argsHash !== null) {
           if (state.checks.size >= 1000) state.checks.delete(state.checks.keys().next().value)
-          state.checks.set(id, { row, tool: e.tool, digest: argsHash, turn: state.turn, basis, revision: state.revision,
+          state.checks.set(id, { row, kind, tool: e.tool, digest: argsHash, turn: state.turn, basis, revision: state.revision,
             readOnly: e.isReadOnly === true, approvedCode: decision.action === 'approve' ? decision.code : null })
         }
       })
@@ -329,8 +334,8 @@ export function makeTaintHooks(settings, append) {
       const decision = await decideTaint(e.tool, args, basis, ctx, readOnly)
       if (decision.action === 'approve' && (!matching || decision.code !== checked.approvedCode)) return null
       if (matching) state.checks.delete(id)
-      const kind = matching ? null : await sourceKind(e.tool, args, ctx)
-      if (kind) await note(state, kind, e.tool, args)
+      const kind = await sourceKind(e.tool, args, ctx)
+      if (kind && (!matching || kind !== checked.kind)) await note(state, kind, e.tool, args)
       return { state, row: matching ? checked.row : undefined,
         hosts: decision.code === 'CLEAN' || decision.action === 'approve' ? (decision.hosts ?? []) : [] }
     })

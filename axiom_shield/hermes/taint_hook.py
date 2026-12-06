@@ -66,7 +66,7 @@ class TaintHooks:
             if old and old.provisional:
                 session.refine(call_id, False)
             # Reused in-flight IDs cannot identify either completion reliably.
-            track = call_id if old is None else None
+            track = call_id if call_id not in session.tracked_calls else None
             try:
                 provenance = self.provenance(tool_name)
                 ctx = SourceContext(self.settings, session.cwd, provenance[:2] if provenance else None)
@@ -86,6 +86,7 @@ class TaintHooks:
             hosts = tuple(h for h in decision.hosts if h != UNPARSED) if decision.code == "CLEAN" or audit else ()
             provisional = bool(source and source.provisional)
             if track is not None and (hosts or provisional or audit):
+                session.tracked_calls.add(track)
                 if len(session.pending) >= 1000:
                     expired = next(iter(session.pending))
                     session.pending.pop(expired)

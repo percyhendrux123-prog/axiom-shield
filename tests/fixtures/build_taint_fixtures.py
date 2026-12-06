@@ -159,6 +159,10 @@ def vectors():
                  settings={'allowed_hosts': ['fass.example.net']})
     yield vector('idna-exact-allow', call('web_extract', urls=[url]), call('WebFetch', url=url), source='web',
                  hosts=['xn--fa-hia.example.net'], settings={'allowed_hosts': ['xn--fa-hia.example.net']})
+    ambiguous = 'https://fa\u034fß.example.net/fixture'
+    yield vector('idna-ignorable-is-unparsed', call('web_extract', urls=[ambiguous]), call('WebFetch', url=ambiguous),
+                 source='web', hosts=['<unparsed>'], new=['<unparsed>'], code='TAINTED_NEW_HOST',
+                 settings={'allowed_hosts': ['xn--fa-hia.example.net']})
     for path, source in [('local.txt', None), ('../outside', 'file_outside'), ('/fixture/work2/near', 'file_outside')]:
         yield vector('read-' + path, call('read_file', path=path), call('Read', file_path=path), source=source)
         yield vector('write-' + path, call('write_file', path=path), call('Write', file_path=path), cats=('write',),
