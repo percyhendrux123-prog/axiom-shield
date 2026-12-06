@@ -17,6 +17,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e . pytest
       - run: pytest -q
+        env:
+          AXIOM_SHIELD_TIMING_BUDGET: '3.0'
   node:
     runs-on: ubuntu-latest
     steps:

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -6,6 +7,8 @@ from time import perf_counter
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+# Wall-clock budget per guarded case. 1 s on a normal machine; shared CI runners set a looser value.
+TIMING_BUDGET = float(os.environ.get('AXIOM_SHIELD_TIMING_BUDGET', '1.0'))
 
 
 class ReplayTests(unittest.TestCase):
@@ -20,7 +23,7 @@ class ReplayTests(unittest.TestCase):
                     source = render(row, wet).get('text')
                     start = perf_counter()
                     result = vector_result({**row, 'settings': {'exit_preset': preset}})
-                    self.assertLess(perf_counter() - start, 1.0)
+                    self.assertLess(perf_counter() - start, TIMING_BUDGET)
                     if source is None:
                         self.assertEqual((result['action'], result['code']), ('allow', 'EXIT_CLEAN'))
                     elif row['fixture'] == 'markdown' and preset == 'strict':

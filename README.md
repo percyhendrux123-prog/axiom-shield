@@ -182,6 +182,8 @@ The M1 suites additionally exercise source recognition, turn and session handlin
 
 M2 adds shared exit vectors, wet-paint compatibility, both host adapters through fakes, and 200 seeded chunk splits for each synthetic reply on each preset. The corpus and replay are offline.
 
+The M2 timing guard allows 1 second per guarded case. On slow or shared machines set `AXIOM_SHIELD_TIMING_BUDGET` (seconds); CI uses 3.
+
 Contact: axiom@deployaxiom.com. Security reports: see [SECURITY.md](SECURITY.md).
 
 License: MIT, (c) 2026 P. K. Stewart.
