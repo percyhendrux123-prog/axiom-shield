@@ -20,14 +20,14 @@
       "description": "Also pin tools that come from plugins, not only MCP servers. On by default.",
       "default": true
     },
-    "modules": {"type": "string", "multiple": true, "title": "Enabled Shield modules", "default": ["pinning", "taint"]},
-    "preset": {"type": "string", "title": "Taint preset (strict or quiet)", "default": "strict"},
-    "taint_scope": {"type": "string", "title": "Taint scope (turn or session)", "default": "turn"},
-    "workspace_roots": {"type": "string", "multiple": true, "title": "Workspace roots", "default": []},
-    "allowed_hosts": {"type": "string", "multiple": true, "title": "Allowed exact hosts or wildcard suffixes", "default": []},
-    "trusted_mcp_servers": {"type": "string", "multiple": true, "title": "Trusted MCP servers", "default": []},
-    "trusted_toolsets": {"type": "string", "multiple": true, "title": "Trusted plugin toolsets (Hermes only)", "default": []},
-    "trusted_agents": {"type": "string", "multiple": true, "title": "Trusted task-board authors (Hermes only)", "default": []},
-    "extra_sources": {"type": "string", "multiple": true, "title": "Additional source-name globs", "default": []}
+    "modules": {"type": "string", "multiple": true, "title": "Enabled Shield modules", "description": "Which Shield modules run: pinning (M3 tool pinning) and taint (M1 taint gate). Both on by default.", "default": ["pinning", "taint"]},
+    "preset": {"type": "string", "title": "Taint preset (strict or quiet)", "description": "strict asks before every consequential action after untrusted input; quiet skips local shell and plain page reads.", "default": "strict"},
+    "taint_scope": {"type": "string", "title": "Taint scope (turn or session)", "description": "turn clears taint when you send a new message; session keeps it until the session ends.", "default": "turn"},
+    "workspace_roots": {"type": "string", "multiple": true, "title": "Workspace roots", "description": "Folders treated as your own workspace. Reads inside them do not taint; writes inside them are local.", "default": []},
+    "allowed_hosts": {"type": "string", "multiple": true, "title": "Allowed exact hosts or wildcard suffixes", "description": "Hosts the taint gate never treats as new, as exact names or *.suffix wildcards.", "default": []},
+    "trusted_mcp_servers": {"type": "string", "multiple": true, "title": "Trusted MCP servers", "description": "MCP servers whose output does not taint the turn.", "default": []},
+    "trusted_toolsets": {"type": "string", "multiple": true, "title": "Trusted plugin toolsets (Hermes only)", "description": "Hermes plugin toolsets whose output does not taint the turn. Ignored by Claude Code.", "default": []},
+    "trusted_agents": {"type": "string", "multiple": true, "title": "Trusted task-board authors (Hermes only)", "description": "Task-board authors whose comments and handoffs do not taint the turn. Ignored by Claude Code.", "default": []},
+    "extra_sources": {"type": "string", "multiple": true, "title": "Additional source-name globs", "description": "Extra tool-name globs to treat as untrusted input.", "default": []}
   }
 }

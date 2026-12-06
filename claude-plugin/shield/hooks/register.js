@@ -103,8 +103,7 @@ export function register(on, options = {}) {
     settings = loadTaintSettings({ taint_scope: 'session' })
   }
   const pinning = settings.modules.includes('pinning')
-  const taint = settings.modules.includes('taint') ? makeTaintHooks(settings, ($, row) => queue(async () => {
-    const io = hookIo($)
+  const taint = settings.modules.includes('taint') ? makeTaintHooks(settings, (io, row) => queue(async () => {
     const { directory } = await location(io)
     await appendTaintLog(io, directory, row)
   })) : null
@@ -125,17 +124,17 @@ export function register(on, options = {}) {
 
   const state = { gate, hidden, queue, location, pinning }
   if (pinning) on('tool.offer', async ($, e, next) => enforceHook(state, true, $, e, next)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
-  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, taint ? value => taint.observe($, value, next) : next))
+  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, taint ? value => taint.observe(hookIo($), value, next) : next))
     .catch(($, e, next) => next.called ? next(e) : { deny: ENGINE_ERROR })
 
   if (taint) {
-    on('turn.start', async ($, e, next) => { await taint.turn($, e); return next(e) })
+    on('turn.start', async ($, e, next) => { await taint.turn(hookIo($), e); return next(e) })
     on('tool.check', async ($, e, next) => {
       const decided = await next(e)
-      if (decided?.decision === 'deny') return taint.check($, e, decided)
+      if (decided?.decision === 'deny') return taint.check(hookIo($), e, decided)
       const pin = await enforceHook(state, false, $, e, () => null)
       if (pin?.deny) return { decision: 'deny', reason: pin.deny }
-      return taint.check($, e, decided)
+      return taint.check(hookIo($), e, decided)
     })
   }
 

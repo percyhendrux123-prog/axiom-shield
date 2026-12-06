@@ -225,19 +225,19 @@ export function makeTaintHooks(settings, append) {
   const input = e => e.input ?? e.args ?? e.params ?? Object.fromEntries(Object.entries(e).filter(([key]) =>
     ['command', 'code', 'cmd', 'path', 'file_path', 'notebook_path', 'url', 'server'].includes(key)))
   const callId = e => e.toolCallId ?? e.callId ?? null
-  async function getState($, e) {
+  async function getState(io, e) {
     const key = JSON.stringify([sessionId(e), e.agentId ?? null])
-    const current = sessions.get(key) ?? { cwd: await $.session.cwd(), turn: '', seen_hosts: new Set(), sources: [], sources_total: 0,
+    const current = sessions.get(key) ?? { cwd: await io.cwd(), turn: '', seen_hosts: new Set(), sources: [], sources_total: 0,
       checks: new Map(), turns: new Set(), lastNumericTurn: -1n, revision: 0, agentTainted: false }
     sessions.delete(key)
     sessions.set(key, current)
     if (sessions.size > 1000) sessions.delete(sessions.keys().next().value)
     return current
   }
-  async function context($, e, state) {
-    return { cwd: state.cwd, home: await $.env.get('HOME'), settings, provider: e.provider,
+  async function context(io, e, state) {
+    return { cwd: state.cwd, home: await io.home(), settings, provider: e.provider,
       realPath: async path => {
-        try { return (await $.fs.stat(path, { resolve: true })).realPath } catch { return undefined }
+        try { return (await io.stat(path))?.realPath } catch { return undefined }
       } }
   }
   async function note(state, kind, tool, args) {
@@ -251,9 +251,9 @@ export function makeTaintHooks(settings, append) {
       await note(state, 'agent_text', e.tool ?? 'turn.start', input(e))
     }
   }
-  async function turn($, e) {
+  async function turn(io, e) {
     return enqueue(async () => {
-      const state = await getState($, e)
+      const state = await getState(io, e)
       if (e.agentId) { await agent(state, e); return }
       const id = String(e.turnId ?? '')
       const session = sessionId(e)
@@ -272,15 +272,15 @@ export function makeTaintHooks(settings, append) {
       }
     })
   }
-  async function check($, e, decided) {
+  async function check(io, e, decided) {
     let decision
     try {
       await enqueue(async () => {
-        const state = await getState($, e)
+        const state = await getState(io, e)
         const id = callId(e)
         if (decided?.decision === 'deny') { state.checks.delete(id); return }
         await agent(state, e)
-        const args = input(e), ctx = await context($, e, state)
+        const args = input(e), ctx = await context(io, e, state)
         const argsHash = await digest(args)
         const previous = state.checks.get(id)
         const same = previous?.tool === e.tool && argsHash !== null && previous.digest === argsHash &&
@@ -303,7 +303,7 @@ export function makeTaintHooks(settings, append) {
           catch { kind = 'engine_error' }
           if (kind && !same) await note(state, kind, e.tool, args)
         }
-        if (row) await append($, row)
+        if (row) await append(io, row)
         if (id !== null && argsHash !== null) {
           if (state.checks.size >= 1000) state.checks.delete(state.checks.keys().next().value)
           state.checks.set(id, { row, kind, tool: e.tool, digest: argsHash, turn: state.turn, basis, revision: state.revision,
@@ -321,15 +321,15 @@ export function makeTaintHooks(settings, append) {
     if (decided?.decision === 'ask' || decided?.decision === 'deny') return decided
     return decision?.action === 'approve' ? { decision: 'ask', decider: 'person', reason: decision.message } : decided
   }
-  async function observe($, e, next) {
+  async function observe(io, e, next) {
     const args = input(e), id = callId(e)
     const prepared = await enqueue(async () => {
-      const state = await getState($, e)
+      const state = await getState(io, e)
       await agent(state, e)
       const checked = state.checks.get(id)
       const matching = checked?.tool === e.tool && checked.digest === await digest(args) && checked.turn === state.turn
       const basis = matching && checked.revision === state.revision ? checked.basis : state
-      const ctx = await context($, e, state)
+      const ctx = await context(io, e, state)
       const readOnly = e.isReadOnly ?? (matching && checked.readOnly)
       const decision = await decideTaint(e.tool, args, basis, ctx, readOnly)
       if (decision.action === 'approve' && (!matching || decision.code !== checked.approvedCode)) return null
@@ -347,7 +347,7 @@ export function makeTaintHooks(settings, append) {
         if (host !== UNPARSED) prepared.state.seen_hosts.add(host)
       }
       if (prepared.row) try {
-        await append($, { ...prepared.row, at: timestamp(), outcome: refused ? 'refused' : 'ran' })
+        await append(io, { ...prepared.row, at: timestamp(), outcome: refused ? 'refused' : 'ran' })
       } catch { console.warn('Axiom Shield could not append the taint outcome.') }
     })
     return result
