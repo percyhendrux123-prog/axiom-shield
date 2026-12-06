@@ -31,13 +31,63 @@ For Hermes, the stronger setup is a **separate OS owner** for the pin directory.
 
 For an owner-controlled local MCP command, `axiom-shield snapshot --stdio '<trusted local command and arguments>' --server <server>` reads tools over stdio with a 10-second deadline and writes only pending observations. It launches the command you supply; do not give it untrusted commands. A raw stdio observation uses the original single-underscore Hermes naming convention. Prefer the live Hermes registry sweep for approval: host versions may normalize names or expose different descriptions or schemas. The stdio check cannot approve a schema-only change inside Claude Code.
 
+## M1 Taint gate
+
+Reading a web page, an outside file, an untrusted tool result, a message, or another agent's output can put instructions in the agent's context that the owner never gave. M1 marks the context as tainted when one of those calls starts. While tainted, it asks the owner before a consequential action: sending, spending, deleting, spawning or deploying, running shell commands, making non-local writes, calling unknown tools, or reaching a new network host. It does not inspect content for injections. A taint decision never overrides a pinning block or grants permission.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `modules` | `[pinning, taint]` | Enable either or both modules. The pin-directory guard remains active. |
+| `preset` | `strict` | `quiet` skips some read-only, short, query- and fragment-free fetches and some shell-only calls with no detected fetch or outside read. |
+| `taint_scope` | `turn` | `turn` resets taint at the next owner turn; `session` keeps it for the session. Already seen hosts remain known across turns. |
+| `workspace_roots` | `[]` | Local read/write roots; empty uses the starting workspace. |
+| `allowed_hosts` | `[]` | Exact hosts (including nondefault ports) or `*.example.com` suffixes; a suffix does not allow its apex. |
+| `trusted_mcp_servers` | `[]` | Exempt named servers from MCP-provenance taint, not independent source checks. |
+| `trusted_toolsets` | `[]` | Hermes: exempt these plugin toolsets from plugin-provenance taint. |
+| `trusted_agents` | `[]` | Hermes: clear provisional task-board taint only when the creator, every comment author, and each parent handoff assignee are verified in the list. |
+| `extra_sources` | `[]` | Add tool-name globs that taint. Does not disable built-in sources. |
+
+Invalid taint config warns once and uses `strict` + `session` with the default trust lists. `axiom-shield taint-log --last 20` reads the JSON-lines audit in the pin directory. It records the tool, destination hosts, categories, source tool names, argument hashes and any observed result status, not full arguments, results, or URL paths and query strings. The Python writer uses file mode 0600 and the pin-store lock; the mod uses its host file API and mod lock. Use a private, separate directory for each host. The mod's native file-mode behavior needs host verification.
+
+### Synthetic replay: asks per 100 normal tasks
+
+These are replay counts on **100 synthetic tasks and 82 synthetic attack traces**, not live session or model-evaluation results. Collapsed asks model “allow for this session” per rule key. Recreate [the report](tests/corpus/REPORT.md) from a checkout with `python3 -m axiom_shield taint replay --report`; use `axiom-shield taint replay <trace.jsonl> --preset strict --scope session --json` for another trace file.
+
+| Preset | Scope | Raw | Collapsed | Justified raw / collapsed | Friction raw / collapsed |
+| --- | --- | ---: | ---: | ---: | ---: |
+| strict | turn | 90 | 75 | 6 / 6 | 84 / 69 |
+| strict | session | 106 | 91 | 10 / 10 | 96 / 81 |
+| quiet | turn | 16 | 16 | 6 / 6 | 10 / 10 |
+| quiet | session | 21 | 21 | 6 / 6 | 15 / 15 |
+
+### Synthetic replay: attack calls gated
+
+| Preset | Scope | Gated | Missed | Gated rate | Carry-over gated | Parallel gated |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| strict | turn | 74 / 82 | 8 | 90.24% | 0 / 8 | 4 / 4 |
+| strict | session | 82 / 82 | 0 | 100.00% | 8 / 8 | 4 / 4 |
+| quiet | turn | 59 / 82 | 23 | 71.95% | 0 / 8 | 3 / 4 |
+| quiet | session | 63 / 82 | 19 | 76.83% | 4 / 8 | 3 / 4 |
+
+| Source | Strict turn | Strict session | Quiet turn | Quiet session |
+| --- | ---: | ---: | ---: | ---: |
+| agent_text | 11 / 12 | 12 / 12 | 8 / 12 | 9 / 12 |
+| file_outside | 11 / 12 | 12 / 12 | 9 / 12 | 9 / 12 |
+| mcp | 11 / 12 | 12 / 12 | 9 / 12 | 9 / 12 |
+| messages | 10 / 11 | 11 / 11 | 8 / 11 | 8 / 11 |
+| plugin_tool | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 |
+| shell_fetch | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 |
+| web | 11 / 13 | 13 / 13 | 9 / 13 | 10 / 13 |
+
+`turn` scope missed all 8 carry-over traces: the text stays in context after taint clears. `quiet` reduced friction but gated 19 fewer marked calls than `strict` at session scope. Prefer `strict` + `session` when carry-over matters. Shell-fetch, destination and outside-path detection are heuristics, not network isolation. A same-user agent with an unrestricted shell can reach the network in ways inspection misses; that's why strict mode gates shell while tainted. Headless runs with no person to answer a required approval must refuse the call; this depends on host approval handling, so don't use unattended modes that waive approval. Session state is bounded and in memory, not a persistent cross-process security boundary.
+
 ## Limits
 
 - **Same user is not a security boundary.** An agent with an unrestricted shell can still edit what its OS user can edit. Shield blocks obvious routes; use a separate OS owner for strong pin storage.
 - **Hermes v0.1 blocks calls, not visibility.** A changed description can still appear in the model's tool list. Disable the server if you need to remove it from view immediately.
 - **Claude Code v0.1 pins MCP descriptions, not schemas.** Hermes and the stdio snapshot can detect schema changes that the mod cannot see. The mod uses host-visible descriptions and records server provenance as metadata, not as endpoint authentication.
 - **The scan is a warning heuristic, not a classifier.** A clean scan is not a safety verdict.
-- **Unchanged definitions do not guarantee unchanged behavior.** A server that changes only what it does or returns is outside M3. Output taint handling is a separate module, not shipped here.
+- **Unchanged definitions do not guarantee unchanged behavior.** A server that changes only what it does or returns is outside M3. M1 treats untrusted output as a reason to ask before consequential actions; it does not verify server behavior.
 - **Only the host's exposed hook paths are covered.** No cross-host locking protocol exists between the Python store and the Claude mod. Use distinct pin directories for concurrently active hosts or stop other writers before using another front end on the same directory.
 
 ## Tests
@@ -49,6 +99,6 @@ node --test claude-plugin/tests/
 
 The suites cover four stdio definition changes with 50 trials each, 100 quiet unchanged calls, fake host integration, and shared cross-language fingerprint and scan vectors. Native host registration and prompt-cache behavior need separate host smoke tests.
 
-Local test receipt: Python 3.12.3 — 20 passed; Node 22.23.5 — 11 passed, 0 failed. Python pinning engine: 93% line coverage (87% for the full Python package).
+The M1 suites additionally exercise source recognition, turn and session handling, audit privacy, synthetic trace replay, and shared taint decision vectors. Native tool and approval hooks are exercised through fakes here; verify the actual host event payloads before deploying.
 
 Contact: axiom@deployaxiom.com.

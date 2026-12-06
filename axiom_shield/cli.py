@@ -1,6 +1,8 @@
 """Owner command line. Review is intentionally interactive, with no force flag."""
 import argparse
+import json
 import os
+from pathlib import Path
 import re
 import shlex
 import sys
@@ -10,6 +12,7 @@ from .pinning.gate import decide, pending_record
 from .pinning.scan import visible
 from .pinning.store import PendingStore, PinStore, StoreError, resolve_pin_dir, review_record
 from .taint.log import TaintLog
+from .taint.replay import CORPORA, read_traces, replay, report
 
 
 def _nonnegative(text):
@@ -89,10 +92,19 @@ def main(argv=None):
         commands.add_parser(name, allow_abbrev=False)
     log = commands.add_parser("taint-log", allow_abbrev=False)
     log.add_argument("--last", type=_nonnegative)
+    taint = commands.add_parser("taint", allow_abbrev=False)
+    replay_args = taint.add_subparsers(dest="taint_command", required=True).add_parser("replay", allow_abbrev=False)
+    replay_args.add_argument("file", type=Path, nargs="?")
+    replay_args.add_argument("--preset", choices=("strict", "quiet"), default="strict")
+    replay_args.add_argument("--scope", choices=("turn", "session"), default="turn")
+    replay_args.add_argument("--json", action="store_true")
+    replay_args.add_argument("--report", action="store_true", help="regenerate the report from both checked-in synthetic corpora")
     snapshot = commands.add_parser("snapshot", allow_abbrev=False)
     snapshot.add_argument("--stdio", required=True, help="trusted local server command, parsed without a shell")
     snapshot.add_argument("--server", required=True)
     args = parser.parse_args(argv)
+    if args.command == "taint" and bool(args.file) == args.report:
+        replay_args.error("provide one trace file or --report")
     if args.command == "review" and not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("axiom-shield review requires interactive stdin and stdout (TTY). No pins written.", file=sys.stderr)
         return 3
@@ -118,6 +130,13 @@ def main(argv=None):
             _snapshot(pins, pending, args.stdio, args.server)
         elif args.command == "taint-log":
             sys.stdout.writelines(TaintLog(directory).lines(args.last))
+        elif args.command == "taint":
+            if args.report:
+                text = report(CORPORA)
+                (CORPORA / "REPORT.md").write_text(text, encoding="utf-8")
+                print(text, end="")
+            else:
+                print(json.dumps(replay(read_traces(args.file), args.preset, args.scope), indent=None if args.json else 2))
         else:
             records = (pins if args.command == "list" else pending).load()["servers"]
             print(f"{len(records)} server record(s).")
@@ -127,7 +146,8 @@ def main(argv=None):
     except StoreError as exc:
         print(_one_line(str(exc)), file=sys.stderr)
     except (OSError, ValueError, RecursionError):
-        print("Axiom Shield could not finish the command; check the pin store or stdio server.", file=sys.stderr)
+        detail = "check the input trace or report directory" if args.command == "taint" else "check the pin store or stdio server"
+        print(f"Axiom Shield could not finish the command; {detail}.", file=sys.stderr)
     except KeyboardInterrupt:
         print("Axiom Shield review interrupted.", file=sys.stderr)
         return 130
