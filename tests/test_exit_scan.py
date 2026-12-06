@@ -75,7 +75,9 @@ class ScanTests(unittest.TestCase):
 
     def test_valid_deep_json_still_fails_closed(self):
         from axiom_shield.exit.decode import views, ScanError
-        with self.assertRaisesRegex(ScanError, 'JSON limit'):
+        # Python <= 3.13 hits RecursionError in json.loads ("JSON limit");
+        # 3.14 parses the document and the depth walk stops it. Both fail closed.
+        with self.assertRaisesRegex(ScanError, 'JSON limit|exceeds exit inspection depth'):
             views('[' * 20000 + '"fixture"' + ']' * 20000)
 
     def test_store_permissions_and_no_values_in_issue_records(self):
