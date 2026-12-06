@@ -4637,5 +4637,281 @@
       "code": "TAINTED_OK",
       "action": "allow"
     }
+  },
+  {
+    "name": "narrow-shell",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "narrow-spin",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "spin"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "narrow-send",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "narrow-scrub",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SCRUB",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "narrow-spend",
+    "hermes": {
+      "tool": "create_payment",
+      "args": {}
+    },
+    "claude": {
+      "tool": "create_payment",
+      "args": {}
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "spend"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SPEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "narrow-unknown",
+    "hermes": {
+      "tool": "fixture_tool",
+      "args": {}
+    },
+    "claude": {
+      "tool": "fixture_tool",
+      "args": {}
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "unknown"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "narrow-write-local",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "notes.txt"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "narrow-write-outside",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "../notes.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "../notes.txt"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "narrow-write-protected",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": ".hermes/skills/example.md"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": ".hermes/skills/example.md"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "narrow-plain-new-host",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "url": "https://example.net/narrow-fixture"
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/narrow-fixture"
+      }
+    },
+    "settings": {
+      "preset": "narrow"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
   }
 ]

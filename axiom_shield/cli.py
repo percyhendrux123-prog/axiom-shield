@@ -12,6 +12,7 @@ from .pinning.gate import decide, pending_record
 from .pinning.scan import visible
 from .pinning.store import PendingStore, PinStore, StoreError, resolve_pin_dir, review_record
 from .taint.log import TaintLog
+from .taint.gate import PRESETS
 from .taint.replay import CORPORA, read_traces, replay, report
 
 
@@ -95,7 +96,7 @@ def main(argv=None):
     taint = commands.add_parser("taint", allow_abbrev=False)
     replay_args = taint.add_subparsers(dest="taint_command", required=True).add_parser("replay", allow_abbrev=False)
     replay_args.add_argument("file", type=Path, nargs="?")
-    replay_args.add_argument("--preset", choices=("strict", "quiet"), default="strict")
+    replay_args.add_argument("--preset", choices=PRESETS, default="strict")
     replay_args.add_argument("--scope", choices=("turn", "session"), default="turn")
     replay_args.add_argument("--json", action="store_true")
     replay_args.add_argument("--report", action="store_true", help="regenerate the report from both checked-in synthetic corpora")

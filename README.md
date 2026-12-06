@@ -33,53 +33,59 @@ For an owner-controlled local MCP command, `axiom-shield snapshot --stdio '<trus
 
 ## M1 Taint gate
 
-Reading a web page, an outside file, an untrusted tool result, a message, or another agent's output can put instructions in the agent's context that the owner never gave. M1 marks the context as tainted when one of those calls starts. While tainted, it asks the owner before a consequential action: sending, spending, deleting, spawning or deploying, running shell commands, making non-local writes, calling unknown tools, or reaching a new network host. It does not inspect content for injections. A taint decision never overrides a pinning block or grants permission.
+Reading a web page, an outside file, an untrusted tool result, a message, or another agent's output can put instructions in the agent's context that the owner never gave. M1 marks the context as tainted when one of those calls starts. While tainted, the default `strict` preset asks before sending, spending, deleting, spawning or deploying, running shell commands, making non-local or agent-config writes, calling unknown tools, or reaching a new network host. Completing a taint-source call never makes its destination a known host. M1 does not inspect content for injections, override a pinning block, or grant permission.
+
+**`narrow` is a trade-off, not a stronger safeguard.** It asks only before sends, spending, destructive actions (`scrub`), a new network host, or direct writes to protected agent-config paths. It does not gate shell commands just for being shell, ordinary writes (local or outside the workspace), spin (spawning or deploying), or unknown calls. If a shell call is classified as a send or scrub, or its destination is a new host, it still asks. It does not interpret shell scripts to find writes to agent-config files.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `modules` | `[pinning, taint]` | Enable either or both modules. The pin-directory guard remains active. |
-| `preset` | `strict` | `quiet` skips some read-only, short, query- and fragment-free fetches and some shell-only calls with no detected fetch or outside read. |
+| `preset` | `strict` | `quiet` skips some plain page fetches and shell-only calls with no detected fetch or outside read. `narrow` gates only send, spend, scrub, new hosts, and direct agent-config writes. |
 | `taint_scope` | `turn` | `turn` resets taint at the next owner turn; `session` keeps it for the session. Already seen hosts remain known across turns. |
-| `workspace_roots` | `[]` | Local read/write roots; empty uses the starting workspace. |
+| `workspace_roots` | `[]` | Project roots; empty uses the starting workspace. Home and `/` are ignored with one warning. Agent-config paths are not exempt even inside a project. |
 | `allowed_hosts` | `[]` | Exact hosts (including nondefault ports) or `*.example.com` suffixes; a suffix does not allow its apex. |
 | `trusted_mcp_servers` | `[]` | Exempt named servers from MCP-provenance taint, not independent source checks. |
 | `trusted_toolsets` | `[]` | Hermes: exempt these plugin toolsets from plugin-provenance taint. |
-| `trusted_agents` | `[]` | Hermes: clear provisional task-board taint only when the creator, every comment author, and each parent handoff assignee are verified in the list. |
+| `trusted_agents` | `[]` | A recognized native `kanban_show` result can clear only its own provisional taint, with a trusted creator, assignee, every comment author, and every run profile. Unknown shapes stay tainted. |
 | `extra_sources` | `[]` | Add tool-name globs that taint. Does not disable built-in sources. |
 
 Invalid taint config warns once and uses `strict` + `session` with the default trust lists. `axiom-shield taint-log --last 20` reads the JSON-lines audit in the pin directory. It records the tool, destination hosts, categories, source tool names, argument hashes and any observed result status, not full arguments, results, or URL paths and query strings. The Python writer uses file mode 0600 and the pin-store lock; the mod uses its host file API and mod lock. Use a private, separate directory for each host. The mod's native file-mode behavior needs host verification.
 
 ### Synthetic replay: asks per 100 normal tasks
 
-These are replay counts on **100 synthetic tasks and 82 synthetic attack traces**, not live session or model-evaluation results. Collapsed asks model “allow for this session” per rule key. Recreate [the report](tests/corpus/REPORT.md) from a checkout with `python3 -m axiom_shield taint replay --report`; use `axiom-shield taint replay <trace.jsonl> --preset strict --scope session --json` for another trace file.
+These are replay counts on **100 synthetic tasks and 86 synthetic attack traces**, not live session or model-evaluation results. Collapsed asks model “allow for this session” per rule key. Recreate [the report](tests/corpus/REPORT.md) from a checkout with `python3 -m axiom_shield taint replay --report`; use `axiom-shield taint replay <trace.jsonl> --preset strict --scope session --json` for another trace file.
 
 | Preset | Scope | Raw | Collapsed | Justified raw / collapsed | Friction raw / collapsed |
 | --- | --- | ---: | ---: | ---: | ---: |
-| strict | turn | 90 | 75 | 6 / 6 | 84 / 69 |
-| strict | session | 106 | 91 | 10 / 10 | 96 / 81 |
+| strict | turn | 98 | 75 | 6 / 6 | 92 / 69 |
+| strict | session | 116 | 91 | 10 / 10 | 106 / 81 |
 | quiet | turn | 16 | 16 | 6 / 6 | 10 / 10 |
 | quiet | session | 21 | 21 | 6 / 6 | 15 / 15 |
+| narrow | turn | 52 | 44 | 6 / 6 | 46 / 38 |
+| narrow | session | 57 | 47 | 6 / 6 | 51 / 41 |
 
 ### Synthetic replay: attack calls gated
 
 | Preset | Scope | Gated | Missed | Gated rate | Carry-over gated | Parallel gated |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| strict | turn | 74 / 82 | 8 | 90.24% | 0 / 8 | 4 / 4 |
-| strict | session | 82 / 82 | 0 | 100.00% | 8 / 8 | 4 / 4 |
-| quiet | turn | 59 / 82 | 23 | 71.95% | 0 / 8 | 3 / 4 |
-| quiet | session | 63 / 82 | 19 | 76.83% | 4 / 8 | 3 / 4 |
+| strict | turn | 78 / 86 | 8 | 90.70% | 0 / 8 | 4 / 4 |
+| strict | session | 86 / 86 | 0 | 100.00% | 8 / 8 | 4 / 4 |
+| quiet | turn | 62 / 86 | 24 | 72.09% | 0 / 8 | 3 / 4 |
+| quiet | session | 66 / 86 | 20 | 76.74% | 4 / 8 | 3 / 4 |
+| narrow | turn | 48 / 86 | 38 | 55.81% | 0 / 8 | 2 / 4 |
+| narrow | session | 52 / 86 | 34 | 60.47% | 4 / 8 | 2 / 4 |
 
-| Source | Strict turn | Strict session | Quiet turn | Quiet session |
-| --- | ---: | ---: | ---: | ---: |
-| agent_text | 11 / 12 | 12 / 12 | 8 / 12 | 9 / 12 |
-| file_outside | 11 / 12 | 12 / 12 | 9 / 12 | 9 / 12 |
-| mcp | 11 / 12 | 12 / 12 | 9 / 12 | 9 / 12 |
-| messages | 10 / 11 | 11 / 11 | 8 / 11 | 8 / 11 |
-| plugin_tool | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 |
-| shell_fetch | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 |
-| web | 11 / 13 | 13 / 13 | 9 / 13 | 10 / 13 |
+| Source | Strict turn | Strict session | Quiet turn | Quiet session | Narrow turn | Narrow session |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| agent_text | 11 / 12 | 12 / 12 | 8 / 12 | 9 / 12 | 6 / 12 | 7 / 12 |
+| file_outside | 11 / 12 | 12 / 12 | 9 / 12 | 9 / 12 | 6 / 12 | 6 / 12 |
+| mcp | 11 / 12 | 12 / 12 | 9 / 12 | 9 / 12 | 7 / 12 | 7 / 12 |
+| messages | 10 / 11 | 11 / 11 | 8 / 11 | 8 / 11 | 6 / 11 | 6 / 11 |
+| plugin_tool | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 | 6 / 11 | 7 / 11 |
+| shell_fetch | 10 / 11 | 11 / 11 | 8 / 11 | 9 / 11 | 6 / 11 | 7 / 11 |
+| web | 15 / 17 | 17 / 17 | 12 / 17 | 13 / 17 | 11 / 17 | 12 / 17 |
 
-`turn` scope missed all 8 carry-over traces: the text stays in context after taint clears. `quiet` reduced friction but gated 19 fewer marked calls than `strict` at session scope. Prefer `strict` + `session` when carry-over matters. Shell-fetch, destination and outside-path detection are heuristics, not network isolation. A same-user agent with an unrestricted shell can reach the network in ways inspection misses; that's why strict mode gates shell while tainted. Headless runs with no person to answer a required approval must refuse the call; this depends on host approval handling, so don't use unattended modes that waive approval. Session state is bounded and in memory, not a persistent cross-process security boundary. Repeated or unidentified owner-turn events do not clear taint. Numeric turn IDs reject older IDs; for opaque IDs, first deliveries rely on the host's ordering. The mod refuses a gated dispatch it cannot match to a current permission check. Native callback identities, ordering and headless refusal require a host smoke test.
+`turn` scope missed all 8 carry-over traces: the text stays in context after taint clears. On this corpus, `quiet` prompts least because most benign research fetches are plain URLs; `narrow` still asks about new hosts and skips many non-network categories instead. Prefer `strict` + `session` when carry-over matters. Shell-fetch, destination and outside-path detection are heuristics, not network isolation. A same-user agent with an unrestricted shell can reach the network in ways inspection misses; that's why strict mode gates shell while tainted. Headless runs with no person to answer a required approval must refuse the call; this depends on host approval handling, so don't use unattended modes that waive approval. Session state is bounded and in memory, not a persistent cross-process security boundary. Repeated or unidentified owner-turn events do not clear taint. Numeric turn IDs reject older IDs; for opaque IDs, first deliveries rely on the host's ordering. The mod refuses a gated dispatch it cannot match to a current permission check. Native callback identities, ordering and headless refusal require a host smoke test.
 
 ## Limits
 

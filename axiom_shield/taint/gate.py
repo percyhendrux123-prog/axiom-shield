@@ -7,6 +7,8 @@ from .hosts import UNPARSED, hosts_of, normalize_host, quiet_fetch
 from .sources import shell_fetch, workspace_roots
 
 PRIORITY = ("send", "spend", "scrub", "spin", "shell", "write", "unknown")
+PRESETS = ("strict", "quiet", "narrow")
+NARROW = {"send", "spend", "scrub"}
 SAFE = {"read", "local_write"}
 ERROR_MESSAGE = "Axiom Shield: could not verify taint policy (TAINT_ENGINE_ERROR). Approve only if you asked for this."
 
@@ -30,7 +32,7 @@ class Settings:
     @classmethod
     def load(cls, config):
         values = {**cls.defaults(), **config}
-        if values["preset"] not in ("strict", "quiet") or values["taint_scope"] not in ("turn", "session"):
+        if values["preset"] not in PRESETS or values["taint_scope"] not in ("turn", "session"):
             raise ValueError("Invalid taint preset or scope")
         for name, default in cls.defaults().items():
             value = values[name]
@@ -122,7 +124,8 @@ def decide_taint(tool, args, state, settings):
                 new = ()
             if effective - SAFE == {"shell"} and not shell_fetch(args, settings.workspace_roots, state.cwd):
                 effective.remove("shell")
-        category = next((item for item in PRIORITY if item in effective), None)
+        gated = effective if settings.preset != "narrow" else effective & (NARROW | ({"write"} if agent_config else set()))
+        category = next((item for item in PRIORITY if item in gated), None)
         if not category and not new:
             return TaintDecision("allow", "TAINTED_OK", ordered, hosts=hosts)
         code = f"TAINTED_{category.upper()}" if category else "TAINTED_NEW_HOST"

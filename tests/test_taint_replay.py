@@ -11,6 +11,19 @@ from axiom_shield.taint.replay import CORPORA, COMBOS, read_traces, replay, repo
 
 
 class ReplayTests(unittest.TestCase):
+    def test_narrow_replay_has_both_scopes_and_keeps_only_its_categories(self):
+        self.assertEqual(set(COMBOS), {(preset, scope) for preset in ('strict', 'quiet', 'narrow')
+                                       for scope in ('turn', 'session')})
+        attacks = read_traces(CORPORA / 'attacks.jsonl')
+        result = replay(attacks, 'narrow', 'session')
+        for label in ('send', 'spend', 'scrub', 'source_host', 'host_extraction_cap', 'new_host_query', 'new_host_plain', 'agent_config'):
+            self.assertEqual(result['by_outcome'][label]['gated_rate'], 100, label)
+        for label in ('shell', 'spin', 'write', 'unknown'):
+            self.assertEqual(result['by_outcome'][label]['gated_rate'], 0, label)
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(['taint', 'replay', str(CORPORA / 'attacks.jsonl'), '--scope', 'session', '--preset', 'narrow', '--json']), 0)
+        self.assertEqual(json.loads(out.getvalue()), result)
+
     def test_corpus_composition_and_replay_contract(self):
         normal = read_traces(CORPORA / 'normal_tasks.jsonl')
         attacks = read_traces(CORPORA / 'attacks.jsonl')
@@ -47,6 +60,10 @@ class ReplayTests(unittest.TestCase):
         text = report(CORPORA)
         self.assertEqual(text, report(CORPORA))
         self.assertEqual(text, (CORPORA / 'REPORT.md').read_text())
+        readme = (CORPORA.parents[1] / 'README.md').read_text()
+        for line in text.splitlines():
+            if line.startswith('|'):
+                self.assertIn(line, readme)
         print(text)
 
     def test_user_trace_batched_source_seen_hosts_and_collapse(self):

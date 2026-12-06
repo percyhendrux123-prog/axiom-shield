@@ -30,7 +30,7 @@ config_schema:
   preset:
     type: str
     default: strict
-    description: "Taint policy preset: strict or quiet."
+    description: "Taint policy preset: strict, quiet, or narrow. Narrow gates send, spend, scrub, new network hosts, and agent-config writes."
   taint_scope:
     type: str
     default: turn
@@ -38,7 +38,7 @@ config_schema:
   workspace_roots:
     type: list
     default: []
-    description: "Local workspace roots; empty uses session cwd."
+    description: "Local workspace roots; empty uses session cwd unless it is home or the filesystem root."
   allowed_hosts:
     type: list
     default: []
@@ -54,7 +54,7 @@ config_schema:
   trusted_agents:
     type: list
     default: []
-    description: "Trusted creators, comment authors and parent handoff assignees."
+    description: "Trusted task creators, assignees, comment authors, and run profiles for a recognized kanban_show result."
   extra_sources:
     type: list
     default: []

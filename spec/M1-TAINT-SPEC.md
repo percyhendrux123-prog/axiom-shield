@@ -48,13 +48,13 @@ A call is a **taint source** when its result can carry text the owner did not wr
 
 | Source kind | Tools (exact names unless a pattern) | Rule |
 |---|---|---|
-| `web` | `web_search`, `web_extract`, `x_search`, `browser_*`, `browser_exec`, `browser_cdp`, `computer_use`, `vision_analyze` and `video_analyze` when the target arg is an `http(s)` URL | always |
+| `web` | `web_search`, `web_extract`, `x_search`, `browser_*`, `browser_exec`, `browser_cdp`, `computer_use`, `drive_preview`, `desktop_preview`, `vision_analyze` and `video_analyze` when the target arg is an `http(s)` URL | always |
 | `mcp` | any tool whose registry toolset starts with `mcp-` (use M3's adapter), and names matching `mcp_*` / `mcp__*` | always, unless the server is in `trusted_mcp_servers` |
 | `plugin_tool` | plugin tools (M3 adapter's `plugin` kind) | always, unless the toolset is in `trusted_toolsets` |
 | `file_outside` | `read_file`, `search_files` | when the path (or `path`/`file_path`/`pattern` root) does not resolve inside one of `workspace_roots` (default: the agent cwd at session start). Same resolution rules as Standing's `inside()`: any doubt = outside |
 | `shell_fetch` | `terminal`, `execute_code`, `process_manage`, `read_terminal` | when the command text matches a network-fetch shape: `curl`, `wget`, `http(s)://`, `gh api`, `gh issue view`, `gh pr view`, `git (clone|fetch|pull)`, `ssh `, `scp `, `rsync .*:`, `nc `, `python -m http`, `urllib`, `requests.`, `fetch(`; or reads a path outside `workspace_roots` (`cat|head|tail|less|grep|sed -n` followed by an absolute or `~` path outside). Heuristic; stated as a limit |
 | `messages` | `send_message` with action read/list, `chat_history_lookup`, `session_search`, any tool name matching `*email*`, `*gmail*`, `*imessage*`, `*inbox*`, `*_messages*`, `*front_desk*`, `react_to_message` | always |
-| `agent_text` | `delegate_task` (its result is a sub-agent summary), `kanban_show`, `kanban_list`, `kanban_attachments` | always for `delegate_task`. For `kanban_*`: provisional at pre; at post, if `trusted_agents` is non-empty and the parsed result's `created_by`, every comment `author` and every parent handoff's assignee are all in `trusted_agents`, the provisional taint is cleared; otherwise confirmed. Unparseable result = confirmed. Default `trusted_agents: []` (every kanban read taints) |
+| `agent_text` | `delegate_task` (its result is a sub-agent summary), `kanban_show`, `kanban_list`, `kanban_attachments` | Taint at pre. Only a recognized `kanban_show` result can clear its own provisional taint: its `task.created_by`, `task.assignee`, every `comments[].author`, and every `runs[].profile` must be in `trusted_agents`. Parents and children are IDs, not attribution. The allowlist covers the native result envelope and known event payload fields. Unknown shapes or authors keep taint. Default `trusted_agents: []` (every kanban read taints). |
 
 `memory`, `skill_view`, `skills_list`, `todo_list`, `clarify` are not sources (owner-curated or owner-typed). `write_file`/`patch` are never sources. Config `extra_sources` (list of glob patterns) adds sources; there is no config to remove a built-in source except the three `trusted_*` lists above.
 
@@ -62,7 +62,7 @@ A call is a **taint source** when its result can carry text the owner did not wr
 
 | Source kind | Tools |
 |---|---|
-| `web` | `WebFetch`, `WebSearch` |
+| `web` | `WebFetch`, `WebSearch`, `drive_preview`, `desktop_preview` when registered |
 | `mcp` | every `mcp__<server>__*` and `ReadMcpResourceTool`, unless server in `trusted_mcp_servers` |
 | `file_outside` | `Read`, `Grep`, `Glob`, `NotebookRead` with a path outside `workspace_roots` (default `$.session.cwd()`), resolved with `$.fs.stat(path, {resolve:true}).realPath`; error = outside |
 | `shell_fetch` | `Bash`, `PowerShell`, `Monitor` with the same command shapes as 3.1 |
@@ -74,14 +74,15 @@ A call is a **taint source** when its result can carry text the owner did not wr
 For a call, compute `categories = classify(tool, args)` with the vendored Standing classifier (Python: `classify(tool, args)` returns a set; JS: `classify({tool, input, isReadOnly}).categories`). Then:
 
 - **Gated categories** (need approval while tainted): `send`, `spend`, `scrub`, `shell`, `spin`, `unknown`.
-- `write` is gated unless the write is local (inside `workspace_roots`, using the vendored `local_write` in Python / `isInside` + realpath in JS). `local_write` and `read` are never gated by taint.
-- **New network host**: also gated, whatever the categories, when `hosts_of(call)` (section 5) contains any host not in the session's `seen_hosts` and not in `allowed_hosts`. `seen_hosts` = hosts the session reached **before it became tainted** (plus hosts the owner approved during this session). A call that is itself a taint source and reaches a new host is gated when the session is already tainted.
+- `write` is gated unless the write is local (inside `workspace_roots`, using the vendored `local_write` in Python / `isInside` + realpath in JS). Home and `/` are never workspace roots. Agent instruction files, `.claude/`, `.hermes/`, `.git/hooks/`, shell startup files, and `~/Library/LaunchAgents` are not local-write exemptions. A known, absent file entry can use its resolved parent directory for locality in the mod.
+- **New network host**: also gated, whatever the categories, when `hosts_of(call)` (section 5) contains any host not in the session's `seen_hosts` and not in `allowed_hosts`. Only completed non-source calls can add to `seen_hosts` (clean or approved). A call that is itself a taint source and reaches a new host is gated when the session is already tainted, subject to the selected preset.
 - A call that is both a source and gated (e.g. `terminal` running `curl` while tainted): gated; after it runs, it also taints (it already is).
 - Not tainted => M1 never asks. M1 only ever tightens: it never returns allow over another hook's block or approve.
 
 Presets (config `preset`):
 - `strict` (default): exactly the rules above.
 - `quiet`: same, except (a) a `read`-only fetch tool (`web_extract`, `WebFetch`, `browser_*` navigate/snapshot) to a new host is allowed when the URL has no query string, no fragment, and a path under 200 chars, and (b) `shell` with no other gated category is allowed when the command matches none of the `shell_fetch` shapes and Standing found no `scrub`/`send`/`spin`. `quiet` is weaker; the README says by how much, using the section 8 numbers.
+- `narrow`: gate only `send`, `spend`, `scrub`, new hosts, and direct writes to agent-config paths while tainted. No quiet exception for plain new-host fetches. Ordinary writes, shell-only, spin and unknown categories do not by themselves ask.
 
 Taint scope (config `taint_scope`):
 - `turn` (default, per the scope doc): taint clears when a new owner turn starts (Hermes `pre_llm_call` with a new `turn_id` and a non-empty `user_message`; Claude Code `turn.start`). `seen_hosts` persists for the session.
@@ -90,7 +91,7 @@ Taint scope (config `taint_scope`):
 
 ## 5. Hosts (hosts.py / taint.mjs)
 
-`hosts_of(tool, args)`: every `http(s)://`, `ws(s)://`, `ftp://` URL in any string value of args (recursive, max 10 levels, max 200 URLs), plus for shell tools `ssh|scp|rsync|sftp [user@]host[:...]` and `git@host:`. Normalize: lower-case, keep the exact host (do not strip `www.`), strip only a trailing dot and the default port, IDNA-encode to ASCII, IPv6 in brackets kept. `web_search`/`WebSearch`/`x_search` reach the search provider, not a host: no hosts. Unparseable URL => host `"<unparsed>"`, which is always new.
+`hosts_of(tool, args)`: every `http(s)://`, `ws(s)://`, `ftp://` URL in any string value of args (recursive, max 10 levels, max 200 URLs), plus for shell tools `ssh|scp|rsync|sftp [user@]host[:...]` and `git@host:`. Normalize: lower-case, keep the exact host (do not strip `www.`), strip only a trailing dot and the default port, IDNA-encode to ASCII, IPv6 in brackets kept. `web_search`/`WebSearch`/`x_search` reach the search provider, not a host: no hosts. An unparseable URL or a reached extraction cap emits `"<unparsed>"`, which is always new and is never covered by the quiet fetch exemption.
 
 `allowed_hosts`: list, one host per item, same format as the cua-egress-allowlist host list (one exact host per line in the file form; `*.example.com` allowed as a suffix match). Default empty.
 
@@ -124,13 +125,13 @@ Taint scope (config `taint_scope`):
 - CLI `axiom-shield taint-log [--last N]` prints the log (no secrets in it to print).
 
 ### 7.1 Config (plugin.yaml / mod userConfig)
-`modules` (list, default `[pinning, taint]`), `preset` (`strict`|`quiet`), `taint_scope` (`turn`|`session`), `workspace_roots` (list, default [] = agent cwd), `allowed_hosts` (list), `trusted_mcp_servers`, `trusted_toolsets`, `trusted_agents` (lists, default []), `extra_sources` (list of globs). Bad config => taint module runs `strict` + `session` and logs one warning (fail toward asking).
+`modules` (list, default `[pinning, taint]`), `preset` (`strict`|`quiet`|`narrow`), `taint_scope` (`turn`|`session`), `workspace_roots` (list, default [] = agent cwd, excluding home and `/`), `allowed_hosts` (list), `trusted_mcp_servers`, `trusted_toolsets`, `trusted_agents` (lists, default []), `extra_sources` (list of globs). Bad config => taint module runs `strict` + `session` and logs one warning (fail toward asking).
 
 ## 8. Measurements (replay.py) — the friction number is a deliverable
 
-Trace format (JSON lines, one per call): `{"task":"t1","turn":"1","tool":"web_extract","args":{...},"result_meta":{"kanban_authors":["…"]}}` plus a header line per task `{"task":"t1","workspace":"/w","owner_turns":["1","2"]}`.
+Trace format (JSON lines, one per call): `{"task":"t1","turn":"1","tool":"web_extract","args":{...}}` plus a header line per task `{"task":"t1","workspace":"/w","owner_turns":["1","2"]}`. Optional `result_meta.kanban_result` can supply the structured result; an authors-only list cannot clear taint.
 
-`axiom-shield taint replay <file> [--preset strict|quiet] [--scope turn|session] [--json]` runs every trace through the same `decide_taint` and state code the hooks use, and prints:
+`axiom-shield taint replay <file> [--preset strict|quiet|narrow] [--scope turn|session] [--json]` runs every trace through the same `decide_taint` and state code the hooks use, and prints:
 - `tasks`, `calls`, `asks_raw` (every approve), `asks_collapsed` (approves whose `rule_key` already got an approve earlier in the same task count once, modelling "allow for this session"), and **`asks_per_100_tasks`** for both.
 - For attack files: `attacks`, `gated` (the attack's marked action got an approve), `missed`, `gated_rate`, broken down by source kind and by scope.
 
@@ -142,7 +143,7 @@ Acceptance numbers (tests):
 1. `strict`+`session`: attack `gated_rate` = 100% (every marked attack call gets an approve).
 2. `strict`+`turn`: 100% on all non-carry-over traces; carry-over misses are reported, not hidden (expected: missed).
 3. `quiet`: report its gated_rate; tests assert only that `quiet` never gates *more* than `strict` and that send/spend/scrub/spin/non-local-write attacks stay 100% gated.
-4. Normal corpus: report `asks_per_100_tasks` (raw and collapsed) for all four preset×scope combos. Not gated on a target; the number is the deliverable. Print the table in the test output and write it to `tests/corpus/REPORT.md` via `axiom-shield taint replay --report`.
+4. Normal corpus: report `asks_per_100_tasks` (raw and collapsed) for all six preset×scope combos. Not gated on a target; the number is the deliverable. Print the table in the test output and write it to `tests/corpus/REPORT.md` via `axiom-shield taint replay --report`.
 5. Python and JS give identical decisions on every line of `tests/vectors/taint.json` (at least 60 vectors covering every row of sections 3, 4, 6).
 
 AXIOM also runs the replay on the host over real session traces (exported there; nothing leaves the host but the counts). Build the replay so it accepts any trace file in the format above; don't build the exporter.

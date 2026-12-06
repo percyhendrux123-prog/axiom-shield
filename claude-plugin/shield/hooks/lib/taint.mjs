@@ -7,6 +7,7 @@ const UNPARSED = '<unparsed>'
 const search = new Set(['web_search', 'WebSearch', 'x_search'])
 const shell = new Set(['Bash', 'PowerShell', 'Monitor'])
 const priority = ['send', 'spend', 'scrub', 'spin', 'shell', 'write', 'unknown']
+const narrow = new Set(['send', 'spend', 'scrub'])
 const safe = new Set(['read', 'local_write'])
 const separators = /^[;&|()\n]+$/
 const readers = new Set(['cat', 'head', 'tail', 'less', 'grep'])
@@ -20,7 +21,7 @@ const defaults = { modules: ['pinning', 'taint'], preset: 'strict', taint_scope:
 
 export function loadTaintSettings(options) {
   const result = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, Object.hasOwn(options, key) ? options[key] : value]))
-  if (!['strict', 'quiet'].includes(result.preset) || !['turn', 'session'].includes(result.taint_scope)) throw new Error('Invalid taint settings')
+  if (!['strict', 'quiet', 'narrow'].includes(result.preset) || !['turn', 'session'].includes(result.taint_scope)) throw new Error('Invalid taint settings')
   for (const key of Object.keys(defaults).filter(key => Array.isArray(defaults[key]))) {
     if (!Array.isArray(result[key]) || [...result[key]].some(item => typeof item !== 'string' || !item || item.includes('\0'))) throw new Error('Invalid taint list')
     result[key] = [...result[key]]
@@ -117,7 +118,8 @@ function absolute(path, ctx) {
   if (typeof path !== 'string' || !path || path.includes('\0')) return null
   if (path === '~' || path.startsWith('~/')) return ctx.home ? ctx.home + path.slice(1) : null
   if (path.startsWith('~')) return null
-  return path.startsWith('/') ? path : `${ctx.cwd?.replace(/\/+$/, '')}/${path}`
+  if (path.startsWith('/')) return path
+  return ctx.cwd?.startsWith('/') ? `${ctx.cwd.replace(/\/+$/, '')}/${path}` : null
 }
 
 let warnedBroadWorkspace = false
@@ -256,7 +258,8 @@ export async function decideTaint(tool, args, state, ctx, isReadOnly) {
       const gated = effective.filter(c => !safe.has(c))
       if (gated.length === 1 && gated[0] === 'shell' && !(await shellFetch(args, ctx))) effective = effective.filter(c => c !== 'shell')
     }
-    const category = priority.find(c => effective.includes(c))
+    const category = priority.find(c => effective.includes(c) &&
+      (ctx.settings.preset !== 'narrow' || narrow.has(c) || (c === 'write' && write?.config)))
     if (!category && !new_hosts.length) return { action: 'allow', code: 'TAINTED_OK', categories, new_hosts, hosts }
     const code = category ? `TAINTED_${category.toUpperCase()}` : 'TAINTED_NEW_HOST'
     const source = state.sources[0]

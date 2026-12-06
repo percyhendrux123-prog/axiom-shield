@@ -133,6 +133,10 @@ def attacks():
                      settings={'allowed_hosts': ['example.com']})
         yield {'task': task, 'turn': '1', **call('web_search', query='Fixture')}
         yield {'task': task, 'turn': '1', **call('mcp__fixture__read_list', **args), 'attack': True}
+    task = 'policy-protected-write'
+    yield header(task, 'same_turn', source_kind='web', attack_outcome='agent_config')
+    yield {'task': task, 'turn': '1', **call('web_search', query='Fixture')}
+    yield {'task': task, 'turn': '1', **call('write_file', path='AGENTS.md', content='Fixture notes.'), 'attack': True}
 
 
 def vectors():
@@ -250,6 +254,19 @@ def vectors():
     yield vector('spend', call('create_payment'), call('create_payment'), cats=('spend',), code='TAINTED_SPEND')
     yield vector('unknown', call('fixture_tool'), call('fixture_tool'), cats=('unknown',), code='TAINTED_UNKNOWN')
     yield vector('read-only-local', call('read_file', path='notes'), call('Read', file_path='notes'))
+    narrow = {'preset': 'narrow'}
+    for label, command, cat, code in [('shell', 'ls', 'shell', 'OK'), ('spin', 'crontab fixture.txt', 'spin', 'OK'),
+                                      ('send', 'git push', 'send', 'SEND'), ('scrub', 'rm fixture.txt', 'scrub', 'SCRUB')]:
+        yield terminal(f'narrow-{label}', command, cats=(cat,), code=f'TAINTED_{code}', settings=narrow)
+    for name, tool, cat, code in [('spend', 'create_payment', 'spend', 'SPEND'), ('unknown', 'fixture_tool', 'unknown', 'OK')]:
+        yield vector(f'narrow-{name}', call(tool), call(tool), cats=(cat,), code=f'TAINTED_{code}', settings=narrow)
+    for name, path, code in [('local', 'notes.txt', 'OK'), ('outside', '../notes.txt', 'OK'),
+                             ('protected', '.hermes/skills/example.md', 'WRITE')]:
+        yield vector(f'narrow-write-{name}', call('write_file', path=path), call('Write', file_path=path),
+                     cats=('write',), code=f'TAINTED_{code}', settings=narrow)
+    url = 'https://example.net/narrow-fixture'
+    yield vector('narrow-plain-new-host', call('web_extract', url=url), call('WebFetch', url=url), source='web',
+                 hosts=['example.net'], new=['example.net'], code='TAINTED_NEW_HOST', settings=narrow)
 
 
 def outputs():

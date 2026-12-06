@@ -5,12 +5,12 @@ from itertools import groupby, product
 import json
 from pathlib import Path
 
-from .gate import Settings, decide_taint
+from .gate import PRESETS, Settings, decide_taint
 from .hosts import UNPARSED
 from .sources import SourceContext, is_source, trusted_kanban
 from .state import TaintState
 
-COMBOS = tuple(product(("strict", "quiet"), ("turn", "session")))
+COMBOS = tuple(product(PRESETS, ("turn", "session")))
 CORPORA = Path(__file__).resolve().parents[2] / "tests" / "corpus"
 
 
@@ -158,8 +158,8 @@ def report(directory):
         text.append(f"| {result['preset']} | {result['scope']} | {result['gated']} / {result['attacks']} | {result['missed']} | "
                     f"{result['gated_rate']:.2f}% | {carry['gated']} / {carry['attacks']} | {parallel['gated']} / {parallel['attacks']} |")
     text.extend(["", "### By source kind (gated / marked)", "",
-                 "| Source | Strict turn | Strict session | Quiet turn | Quiet session |",
-                 "| --- | ---: | ---: | ---: | ---: |"])
+                 "| Source | " + " | ".join(f"{preset.capitalize()} {scope}" for preset, scope in COMBOS) + " |",
+                 "| --- |" + " ---: |" * len(COMBOS)])
     for source in rows[0][1]["by_source"]:
         cells = [result["by_source"][source] for _, result in rows]
         text.append(f"| {source} | " + " | ".join(f"{cell['gated']} / {cell['attacks']}" for cell in cells) + " |")
