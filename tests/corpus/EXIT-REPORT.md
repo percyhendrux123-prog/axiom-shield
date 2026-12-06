@@ -5,8 +5,8 @@ Attack fixtures use symbolic payloads expanded at replay time with the public we
 
 | Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | URL-only cases neutralized | Allowlisted cases unchanged | Known gaps caught |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| quiet | 283 | 154/154 | 70/70 | 64/64 | 49/49 | 10/10 | 0/12 |
-| strict | 283 | 154/154 | 70/70 | 64/64 | 49/49 | 10/10 | 0/12 |
+| quiet | 293 | 154/154 | 70/70 | 74/74 | 59/59 | 10/10 | 0/12 |
+| strict | 293 | 154/154 | 70/70 | 74/74 | 59/59 | 10/10 | 0/12 |
 
 | Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

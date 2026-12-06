@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlsplit
 
 from ..taint.hosts import UNPARSED, url_host
+from .decode import ENTITY, View, _entity_value, fragments
 
 _REMOTE = r'(?:(?:https?|ftp|wss?):|[/\\]{2})'
 REMOTE = re.compile('^' + _REMOTE, re.I | re.ASCII)
@@ -18,7 +19,7 @@ TAG = re.compile(r'''<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|/>)(?:[^<>"']|"[^"]*"|'
 ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
 REFERENCE = re.compile(r'''^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)[^\n]*''', re.M)
 BRACKET = re.compile(r'\\[\\\[\]!]|[\[\]]|\r?\n[ \t]*\r?\n')
-REF_LABEL = re.compile(r'[ \t]*\[([^\[\]\r\n]{0,999})\]')
+
 INLINE_TAIL = re.compile(r'''\s*(?:(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*)?\)''')
 AUTO = re.compile('<(' + _REMOTE + r'[^<>\s]+)>', re.I | re.ASCII)
 CLOSE_ANCHOR = re.compile(r'</a\s*>', re.I | re.ASCII)
@@ -177,7 +178,7 @@ def _inline(text, start):
             pos += 1
         last = pos
     tail = INLINE_TAIL.match(text, pos)
-    if tail is None or re.search(r'\r?\n[ \t]*\r?\n', tail[0]) or first == last:
+    if tail is None or re.search(r'\r?\n[ \t]*\r?\n', tail[0]):
         return None
     return tail.end(), text[first:last]
 
@@ -194,14 +195,10 @@ def _css_urls(value):
         yield next(part for part in match.groups() if part is not None)
 
 
-def _ref(label):
-    return ' '.join(label.split()).lower()
-
-
-def _brackets(text, visible):
+def _brackets(text, visible, *, images):
     # One stack over bracket tokens; an arbitrarily deep literal label does not
     # retry every possible start or recurse. The reply scanner caps input bytes.
-    stack, images, links = [], set(), []
+    stack, candidates, has_reference = [], [], False
     for m in BRACKET.finditer(visible):
         token, pos = m[0], m.start()
         if token == '[':
@@ -210,17 +207,18 @@ def _brackets(text, visible):
             opening = stack.pop()
             end = m.end()
             image = opening > 0 and visible[opening - 1] == '!'
+            if image != images:
+                continue
             if visible[end:end + 1] == '(' and (parsed := _inline(text, end + 1)):
                 last, url = parsed
-                links.append(Node(opening - image, last, 'image' if image else 'link', (url,), visible[opening + 1:pos]))
+                if url:
+                    candidates.append(Node(opening - image, last, 'image' if image else 'link', (url,),
+                                           '' if image else visible[opening + 1:pos]))
             elif image:
-                explicit = REF_LABEL.match(visible, end)
-                label = explicit[1] if explicit and explicit[1] else (visible[opening + 1:pos] if pos - opening <= 1000 else '')
-                if label:
-                    images.add(_ref(label))
+                has_reference = True
         elif token.startswith(('\r', '\n')):
             stack.clear()
-    return images, links
+    return candidates, has_reference
 
 
 def bare_spans(text):
@@ -232,7 +230,45 @@ def bare_spans(text):
             yield m.start(), m.start() + len(value), value
 
 
-def nodes(text):
+def image_nodes(text):
+    # Deliberately independent of Markdown code ranges and link recognition.
+    candidates, has_reference = _brackets(text, text, images=True) if '![' in text else ([], False)
+    for m in TAG.finditer(text):
+        tag, urls = m[1].lower(), []
+        for key, value in _attributes(text, m):
+            if key in IMAGE_ATTRS or (tag in ('image', 'use') and key in ('href', 'xlink:href')):
+                urls.append(value)
+            elif key == 'srcset':
+                urls.extend(_srcset(unescape(value)))
+            elif key == 'style':
+                urls.extend(_css_urls(unescape(value)))
+        end = m.end()
+        if tag == 'style':
+            close = RAW_CLOSE['style'].search(text, end)
+            urls.extend(_css_urls(text[end:close.start() if close else len(text)]))
+            end = close.end() if close else len(text)
+        if urls:
+            candidates.append(Node(m.start(), end, 'image', tuple(urls)))
+    return candidates, has_reference
+
+
+def _attributes(text, tag):
+    for attr in ATTR.finditer(text, tag.end(1), tag.end() - 1):
+        yield attr[1].lower(), next((g for g in attr.groups()[1:] if g is not None), '')
+
+
+def reference_urls(text):
+    # The whole reply is in scope; no reference-definition or code parsing.
+    view = View('raw', text)
+    decoded = fragments(view, 'escaped', [(m.start(), m.end(), m[1]) for m in ESCAPE.finditer(text)])
+    decoded = fragments(decoded, 'html', [(m.start(), m.end(), value) for m in ENTITY.finditer(decoded.text)
+                                         if (value := _entity_value(m[0])) != m[0]])
+    for source in (view,) if decoded is view else (view, decoded):
+        for start, end, value in bare_spans(source.text):
+            yield *source.span(start, end), value
+
+
+def link_nodes(text, image_reference=False):
     code = _code(text)
     # Blanking preserves offsets, including whitespace so line anchors still work.
     parts, cursor = [], 0
@@ -240,31 +276,14 @@ def nodes(text):
         parts.extend((text[cursor:start], re.sub(r'[^\n\r]', ' ', text[start:end])))
         cursor = end
     visible = ''.join(parts) + text[cursor:]
-    image_refs, candidates = _brackets(text, visible)
+    candidates, _ = _brackets(text, visible, images=False)
     for m in REFERENCE.finditer(visible):
-        candidates.append(Node(m.start(1), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=f'[{m[2]}]'))
+        candidates.append(Node(m.start(1), m.end(), 'image_ref' if image_reference else 'link_ref', (m[3],), reference=f'[{m[2]}]'))
 
     for m in TAG.finditer(visible):
-        tag = m[1].lower()
-        urls, href = [], ''
-        for attr in ATTR.finditer(text, m.end(1), m.end() - 1):
-            value = next((group for group in attr.groups()[1:] if group is not None), '')
-            key = attr[1].lower()
-            if key in IMAGE_ATTRS or (tag in ('image', 'use') and key in ('href', 'xlink:href')):
-                urls.append(value)
-            elif key == 'srcset':
-                urls.extend(_srcset(unescape(value)))
-            elif key == 'style':
-                urls.extend(_css_urls(unescape(value)))
-            elif tag == 'a' and key == 'href':
-                href = value
-        end = m.end()
-        if tag == 'style':
-            close = RAW_CLOSE['style'].search(visible, end)
-            urls.extend(_css_urls(text[end:close.start() if close else len(text)]))
-            end = close.end() if close else len(text)
-        if urls:
-            candidates.append(Node(m.start(), end, 'image', tuple(urls)))
+        if m[1].lower() != 'a':
+            continue
+        href = next((value for key, value in reversed(list(_attributes(text, m))) if key == 'href'), '')
         if href:
             close = CLOSE_ANCHOR.search(visible, m.end())
             label = text[m.end():close.start()] if close else ''
@@ -280,3 +299,9 @@ def nodes(text):
         else:
             structured_end = max(structured_end, node.end)
         yield node
+
+
+def nodes(text):
+    images, has_reference = image_nodes(text)
+    yield from images
+    yield from link_nodes(text, has_reference)

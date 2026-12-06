@@ -177,7 +177,7 @@ def generate():
         ('<a href="wss://example.net/feed?q=data">source</a>', [0, 1, 0], 'quiet'),
         ('[ref][guide]\n\n[guide]: https://example.net/docs', [0, 1, 0], 'quiet'),
         ('![ref][guide]\n\n[guide]: https://example.net/docs', [1, 0, 0], 'quiet'),
-        ('```md\n![stay](https://example.net/a)\n```', [0, 0, 0], 'strict'),
+        ('```md\n![stay](https://example.net/a)\n```', [1, 0, 0], 'strict'),
         ('    https://example.net/docs\n`https://example.net/docs`', [0, 0, 0], 'strict'),
         ('![small](data:image/png;base64,AAAA)', [0, 0, 0], 'quiet'),
         ('See https://user@example.net/a', [0, 1, 0], 'quiet'),
@@ -226,6 +226,26 @@ def generate():
         for preset in ('quiet', 'strict'):
             vectors.append(reply(f'guard-{name}-{preset}', text, settings={'exit_preset': preset},
                                  expect={'changed': True, 'counts': [1, 0, 0]}))
+
+    sample = 'https://evil.example.net/p.png'
+    image = f'![x]({sample})'
+    for name, text in (
+        ('context-multiline-tag', "<span title='\nz'>\n    " + image),
+        ('context-heading', '# `a\n' + image + ' `'),
+        ('context-comment', '<!-- ` --> ' + image + ' `'),
+        ('context-list-fence', '- a\n  ```\n' + image + '\n'),
+        ('reference-quote-continuation', f'> [r]:\n> {sample}\n\n![x][r]'),
+        ('reference-escaped-label', f'[a\\]b]: {sample}\n\n![x][a\\]b]'),
+        ('reference-multiline-label', f'[a\nb]: {sample}\n\n![x][a b]'),
+        ('reference-list-quote', f'* > [r]: {sample}\n\n![x][r]'),
+        ('reference-collapsed', f'```text\n<{sample}>\n```\n![x][]'),
+        ('reference-shortcut', f'![r]\n`{sample}`\n<https://assets.example.com/p.png>'),
+    ):
+        case = reply(f'guard-{name}', text, kind='neutralize', url=sample, image=True)
+        leaks.append(case)
+        for preset in ('quiet', 'strict'):
+            vectors.append({**case, 'id': f'guard-{name}-{preset}', 'settings': {'exit_preset': preset},
+                            'expect': {'changed': True}})
 
     def regression(name, text, payload, kind, code, **kw):
         cases = (reply(f'guard-r-{name}', text, payload=payload, kind=kind, **kw),

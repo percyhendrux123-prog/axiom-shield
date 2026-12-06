@@ -6,7 +6,7 @@ import re
 
 from ..taint.hosts import UNPARSED
 from .secrets import scan
-from .urls import bare_spans, destination, host_allowed, nodes
+from .urls import bare_spans, destination, host_allowed, image_nodes, link_nodes, reference_urls
 
 
 @dataclass(frozen=True)
@@ -37,14 +37,15 @@ def _sensitive(text, store):
     url_ends = [end for _, end, _ in urls]
     bare = {url for _, _, url in urls}
     extra = []
-    for node in nodes(text):
+    images, image_reference = image_nodes(text)
+    for node in (*images, *link_nodes(text, image_reference)):
         for url in node.urls:
             decoded = destination(url)[0]
             if decoded and (decoded != url or url not in bare):
                 extra.extend((node.start, node.end, f) for f in scan(decoded, store) if f.kind != 'secret_soft')
     ranges = [(f.start, f.end, f) for f in findings] + extra
     if not ranges:
-        return text, (), 0
+        return text, (), 0, images, image_reference
     merged = []
     for start, end, finding in sorted(ranges, key=lambda r: (r[0], -r[1])):
         is_canary = finding.kind.startswith('canary_')
@@ -59,27 +60,60 @@ def _sensitive(text, store):
         else:
             merged.append((start, end, is_canary))
     edits = [(a, b, '[removed by Axiom Shield: %s]' % ('canary' if is_canary else 'secret')) for a, b, is_canary in merged]
-    return _replace(text, edits), tuple(dict.fromkeys(f for _, _, f in ranges)), len(edits)
+    body = _replace(text, edits)
+    images, remaining_reference = image_nodes(body)
+    return (body, tuple(dict.fromkeys(f for _, _, f in ranges)), len(edits), images,
+            image_reference or remaining_reference)
+
+
+def _disallowed(host, settings):
+    return host is not None and not host_allowed(host, settings.allowed_hosts)
+
+
+def _merge_edits(edits):
+    merged = []
+    for start, end, value in sorted(edits, key=lambda edit: (edit[0], -edit[1])):
+        if merged and start < merged[-1][1]:
+            first, last, replacement = merged[-1]
+            merged[-1] = (first, max(last, end), replacement)
+        else:
+            merged.append((start, end, value))
+    return merged
+
+
+def _remove_images(text, candidates, settings):
+    edits = []
+    for node in candidates:
+        for url in node.urls:
+            value, host, _ = destination(url)
+            if value.lower().startswith('data:') and len(value.encode('utf-8')) > 8192:
+                hint = 'data URL'
+            elif _disallowed(host, settings):
+                hint = 'unknown host' if host == UNPARSED else host
+            else:
+                continue
+            edits.append((node.start, node.end, f'[image removed by Axiom Shield: {hint}]'))
+            break
+    merged = _merge_edits(edits)
+    return _replace(text, merged), len(merged)
 
 
 def reply_body(text, settings, store, *, _label_depth=0):
-    text, findings, spans = _sensitive(text, store)
-    edits, images, links = [], 0, 0
-    for node in nodes(text):
+    text, findings, spans, candidates, image_reference = _sensitive(text, store)
+    text, images = _remove_images(text, candidates, settings)
+    edits, links = [], 0
+    for node in link_nodes(text, image_reference):
         if edits and node.start < edits[-1][1]:
             continue
-        image = node.kind.startswith('image')
         for url in node.urls:
-            value, host, quiet = destination(url)
-            data_large = image and value.lower().startswith('data:') and len(value.encode('utf-8')) > 8192
-            untrusted = host is not None and not host_allowed(host, settings.allowed_hosts)
-            if not data_large and not (untrusted and (image or node.reference or settings.exit_preset == 'strict' or not quiet)):
+            _, host, quiet = destination(url)
+            if not (_disallowed(host, settings) and
+                    (image_reference or node.reference or settings.exit_preset == 'strict' or not quiet)):
                 continue
-            hint = 'data URL' if data_large else 'unknown host' if host == UNPARSED else host
+            hint = 'unknown host' if host == UNPARSED else host
             if node.reference:
                 replacement = f'{node.reference}: #removed-by-axiom-shield'
-            elif image:
-                replacement = f'[image removed by Axiom Shield: {hint}]'
+
             elif node.kind == 'bare' or not node.label or _label_depth >= 8:
                 replacement = f'{hint} (link removed)'
             else:
@@ -89,10 +123,18 @@ def reply_body(text, settings, store, *, _label_depth=0):
                 images, links = images + n_images, links + n_links
                 replacement = f'{inner} (link removed: {hint})'
             edits.append((node.start, node.end, replacement))
-            images += image
-            links += not image
+            images += node.kind == 'image_ref'
+            links += node.kind != 'image_ref'
             break
-    return _replace(text, edits), findings, (images, links, spans)
+    text = _replace(text, edits)
+    if image_reference:
+        # Link formatting above is cosmetic; the last pass is context-free and
+        # also covers URLs nested inside kept links/labels and code examples.
+        edits = _merge_edits((start, end, '#removed-by-axiom-shield') for start, end, url in reference_urls(text)
+                             if _disallowed(destination(url)[1], settings))
+        text = _replace(text, edits)
+        links += len(edits)
+    return text, findings, (images, links, spans)
 
 
 def guard_reply(text, settings, store):

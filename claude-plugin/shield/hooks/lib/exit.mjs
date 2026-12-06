@@ -381,7 +381,7 @@ const listingStart = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+/
 const rawStart = /^ {0,3}<(pre|style)(?=[\s/>])/i
 const rawEnd = { pre: /<\/pre\s*>/i, style: /<\/style\s*>/i }
 const bracket = /\\[\\\[\]!]|[\[\]]|\r?\n[ \t]*\r?\n/g
-const refLabel = /[ \t]*\[([^\[\]\r\n]{0,999})\]/y
+
 const tagPattern = /<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|\/>)(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
 const attrPattern = /([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
 const reference = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*)\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]+>|[^\s]+)[^\n]*/gm
@@ -410,9 +410,10 @@ function entityValue(token) {
   return String.fromCodePoint(code)
 }
 const unescape = text => text.replace(entityPattern, entityValue)
+const markdownEscape = /\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])/g
 export const hostAllowed = (host, allowed) => host !== UNPARSED && allowed.some(item => host === item || (item.startsWith('*.') && host.endsWith(item.slice(1))))
 export function destination(value) {
-  value = unescape(value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])/g, '$1')).replace(/^[\x00-\x20<>]+|[\x00-\x20<>]+$/g, '')
+  value = unescape(value.replace(markdownEscape, '$1')).replace(/^[\x00-\x20<>]+|[\x00-\x20<>]+$/g, '')
   const colon = value.indexOf(':')
   const scheme = colon < 0 ? '' : value.slice(0, colon)
   if (/[\x00-\x1f]/.test(scheme) && remoteStart.test(scheme.replace(/[\x00-\x1f]/g, '') + ':')) return { value, host: UNPARSED, quiet: false }
@@ -505,10 +506,9 @@ function inlineEnd(text, start) {
   }
   inlineTail.lastIndex = pos
   const tail = inlineTail.exec(text)
-  return tail && !/\r?\n[ \t]*\r?\n/.test(tail[0]) && first !== last ? [pos + tail[0].length, text.slice(first, last)] : null
+  return tail && !/\r?\n[ \t]*\r?\n/.test(tail[0]) ? [pos + tail[0].length, text.slice(first, last)] : null
 }
 
-const refKey = label => label.trim().split(/\s+/).join(' ').toLowerCase()
 export function* bareSpans(text) {
   for (const m of text.matchAll(remote)) {
     let value = m[0].replace(/[.,;:!?\]]+$/, '')
@@ -518,47 +518,78 @@ export function* bareSpans(text) {
   }
 }
 
-export function* urlNodes(text) {
-  const ranges = codeRanges(text), parts = [], candidates = []
-  let cursor = 0
-  for (const [a, b] of ranges) { parts.push(text.slice(cursor, a), text.slice(a, b).replace(/[^\n\r]/g, ' ')); cursor = b }
-  const visible = parts.join('') + text.slice(cursor)
-  const node = (start, end, kind, urls, label = '', ref = '') => ({ start, end, kind, urls, label, ref })
-  const imageRefs = new Set(), stack = []
+const node = (start, end, kind, urls, label = '', ref = '') => ({ start, end, kind, urls, label, ref })
+function brackets(text, visible, images) {
+  const candidates = [], stack = []
+  let hasReference = false
   for (const m of visible.matchAll(bracket)) {
     const [token] = m, pos = m.index
     if (token === '[') stack.push(pos)
     else if (token === ']' && stack.length) {
       const opening = stack.pop(), end = pos + 1, image = visible[opening - 1] === '!'
+      if (image !== images) continue
       const parsed = visible[end] === '(' ? inlineEnd(text, end + 1) : null
-      if (parsed) candidates.push(node(opening - Number(image), parsed[0], image ? 'image' : 'link', [parsed[1]], visible.slice(opening + 1, pos)))
-      else if (image) {
-        refLabel.lastIndex = end
-        const explicit = refLabel.exec(visible)
-        const label = explicit?.[1] || (pos - opening <= 1000 ? visible.slice(opening + 1, pos) : '')
-        if (label) imageRefs.add(refKey(label))
-      }
+      if (parsed) {
+        if (parsed[1]) candidates.push(node(opening - Number(image), parsed[0], image ? 'image' : 'link',
+          [parsed[1]], image ? '' : visible.slice(opening + 1, pos)))
+      } else if (image) hasReference = true
     } else if (/^[\r\n]/.test(token)) stack.length = 0
   }
-  for (const m of visible.matchAll(reference)) candidates.push(node(m.index + m[1].length, m.index + m[0].length,
-    imageRefs.has(refKey(m[2])) ? 'image_ref' : 'link_ref', [m[3]], '', `[${m[2]}]`))
+  return [candidates, hasReference]
+}
 
-  for (const m of visible.matchAll(tagPattern)) {
+function* attributes(text, m) {
+  for (const attr of text.slice(m.index + m[1].length + 1, m.index + m[0].length - 1).matchAll(attrPattern)) {
+    yield [attr[1].toLowerCase(), attr[2] ?? attr[3] ?? attr[4] ?? '']
+  }
+}
+
+function imageNodes(text) {
+  // Images are deliberately independent of the Markdown code mask.
+  const [candidates, hasReference] = text.includes('![') ? brackets(text, text, true) : [[], false]
+  for (const m of text.matchAll(tagPattern)) {
     const tag = m[1].toLowerCase(), urls = [], tagEnd = m.index + m[0].length
-    let href = '', end = tagEnd
-    for (const attr of text.slice(m.index + m[1].length + 1, tagEnd - 1).matchAll(attrPattern)) {
-      const name = attr[1].toLowerCase(), value = attr[2] ?? attr[3] ?? attr[4] ?? ''
+    let end = tagEnd
+    for (const [name, value] of attributes(text, m)) {
       if (imageAttrs.has(name) || (['image', 'use'].includes(tag) && ['href', 'xlink:href'].includes(name))) urls.push(value)
       else if (name === 'srcset') for (const entry of unescape(value).matchAll(/(?:^|,)\s*(data:[^\s,]*,[^\s,]*|[^\s,]+)[^,]*/gi)) urls.push(entry[1])
       else if (name === 'style') urls.push(...cssUrls(unescape(value)))
-      else if (tag === 'a' && name === 'href') href = value
     }
     if (tag === 'style') {
-      const close = rawEnd.style.exec(visible.slice(tagEnd))
+      const close = rawEnd.style.exec(text.slice(tagEnd))
       urls.push(...cssUrls(text.slice(tagEnd, close ? tagEnd + close.index : text.length)))
       end = close ? tagEnd + close.index + close[0].length : text.length
     }
     if (urls.length) candidates.push(node(m.index, end, 'image', urls))
+  }
+  return [candidates, hasReference]
+}
+
+function* referenceUrls(text) {
+  const raw = view('raw', text)
+  let decoded = editsFor(raw, 'escaped', [...text.matchAll(markdownEscape)].map(m => [m.index, m.index + m[0].length, m[1]]))
+  decoded = editsFor(decoded, 'html', [...decoded.text.matchAll(entityPattern)].flatMap(m => {
+    const value = entityValue(m[0])
+    return value === m[0] ? [] : [[m.index, m.index + m[0].length, value]]
+  }))
+  for (const source of decoded === raw ? [raw] : [raw, decoded]) {
+    for (const [start, end, value] of bareSpans(source.text)) yield [...source.span(start, end), value]
+  }
+}
+
+function* linkNodes(text, imageReference) {
+  const ranges = codeRanges(text), parts = []
+  let cursor = 0
+  for (const [a, b] of ranges) { parts.push(text.slice(cursor, a), text.slice(a, b).replace(/[^\n\r]/g, ' ')); cursor = b }
+  const visible = parts.join('') + text.slice(cursor)
+  const [candidates] = brackets(text, visible, false)
+  for (const m of visible.matchAll(reference)) candidates.push(node(m.index + m[1].length, m.index + m[0].length,
+    imageReference ? 'image_ref' : 'link_ref', [m[3]], '', `[${m[2]}]`))
+  for (const m of visible.matchAll(tagPattern)) {
+    if (m[1].toLowerCase() !== 'a') continue
+    const tagEnd = m.index + m[0].length
+    let href = ''
+    for (const [name, value] of attributes(text, m)) if (name === 'href') href = value
     if (href) {
       const close = /<\/a\s*>/i.exec(visible.slice(tagEnd))
       candidates.push(node(m.index, close ? tagEnd + close.index + close[0].length : tagEnd, 'link', [href],
@@ -577,6 +608,12 @@ export function* urlNodes(text) {
   }
 }
 
+export function* urlNodes(text) {
+  const [images, hasReference] = imageNodes(text)
+  yield* images
+  yield* linkNodes(text, hasReference)
+}
+
 function replace(text, edits) {
   const parts = []
   let cursor = 0
@@ -584,11 +621,36 @@ function replace(text, edits) {
   return parts.join('') + text.slice(cursor)
 }
 const hardHits = async (text, store) => (await scan(text, store)).filter(f => f.kind !== 'secret_soft')
+const disallowed = (host, settings) => host !== null && !hostAllowed(host, settings.allowed_hosts)
+function mergeEdits(edits) {
+  const merged = []
+  for (const entry of edits.sort((a, b) => a[0] - b[0] || b[1] - a[1])) {
+    const prior = merged.at(-1)
+    if (prior && entry[0] < prior[1]) prior[1] = Math.max(prior[1], entry[1])
+    else merged.push(entry)
+  }
+  return merged
+}
+
+function imageEdits(candidates, settings) {
+  const edits = []
+  for (const entry of candidates) for (const url of entry.urls) {
+    const { value, host } = destination(url)
+    const large = /^data:/i.test(value) && bytes(value).length > 8192
+    if (!large && !disallowed(host, settings)) continue
+    const hint = large ? 'data URL' : host === UNPARSED ? 'unknown host' : host
+    edits.push([entry.start, entry.end, `[image removed by Axiom Shield: ${hint}]`])
+    break
+  }
+  return mergeEdits(edits)
+}
+
 export async function replyBody(text, settings, store, labelDepth = 0) {
   const findings = await hardHits(text, store), bare = [...bareSpans(text)]
   const bareValues = new Set(bare.map(([, , value]) => value))
   const ranges = findings.map(f => [f.start, f.end, f])
-  for (const entry of urlNodes(text)) for (const raw of entry.urls) {
+  let [candidates, imageReference] = imageNodes(text)
+  for (const entry of [...candidates, ...linkNodes(text, imageReference)]) for (const raw of entry.urls) {
     const { value } = destination(raw)
     if (value && (value !== raw || !bareValues.has(raw))) {
       for (const f of await hardHits(value, store)) ranges.push([entry.start, entry.end, f])
@@ -610,21 +672,25 @@ export async function replyBody(text, settings, store, labelDepth = 0) {
     if (prior && start < prior[1]) merged[merged.length - 1] = [Math.min(prior[0], start), Math.max(prior[1], end), prior[2] || canary]
     else merged.push([start, end, canary])
   }
-  text = replace(text, merged.map(([a, b, canary]) => [a, b, `[removed by Axiom Shield: ${canary ? 'canary' : 'secret'}]`]))
+  if (merged.length) {
+    text = replace(text, merged.map(([a, b, canary]) => [a, b, `[removed by Axiom Shield: ${canary ? 'canary' : 'secret'}]`]))
+    const [remaining, remainingReference] = imageNodes(text)
+    candidates = remaining
+    imageReference ||= remainingReference
+  }
+  const removedImages = imageEdits(candidates, settings)
+  text = replace(text, removedImages)
   const edits = []
-  let images = 0, links = 0
-  for (const entry of urlNodes(text)) {
+  let images = removedImages.length, links = 0
+  for (const entry of linkNodes(text, imageReference)) {
     if (edits.length && entry.start < edits.at(-1)[1]) continue
-    const image = entry.kind.startsWith('image')
     for (const url of entry.urls) {
-      const { value, host, quiet } = destination(url)
-      const large = image && /^data:/i.test(value) && bytes(value).length > 8192
-      const untrusted = host !== null && !hostAllowed(host, settings.allowed_hosts)
-      if (!large && !(untrusted && (image || entry.ref || settings.exit_preset === 'strict' || !quiet))) continue
-      const hint = large ? 'data URL' : host === UNPARSED ? 'unknown host' : host
+      const { host, quiet } = destination(url)
+      if (!(disallowed(host, settings) && (imageReference || entry.ref || settings.exit_preset === 'strict' || !quiet))) continue
+      const hint = host === UNPARSED ? 'unknown host' : host
       let rewrite
       if (entry.ref) rewrite = `${entry.ref}: #removed-by-axiom-shield`
-      else if (image) rewrite = `[image removed by Axiom Shield: ${hint}]`
+
       else if (entry.kind === 'bare' || !entry.label || labelDepth >= 8) rewrite = `${hint} (link removed)`
       else {
         const nested = await replyBody(unescape(entry.label).replace(/<[^>]*>/g, ''), settings, store, labelDepth + 1)
@@ -632,11 +698,21 @@ export async function replyBody(text, settings, store, labelDepth = 0) {
         rewrite = `${nested.text} (link removed: ${hint})`
       }
       edits.push([entry.start, entry.end, rewrite])
-      images += Number(image); links += Number(!image)
+      images += Number(entry.kind === 'image_ref'); links += Number(entry.kind !== 'image_ref')
       break
     }
   }
-  return { text: replace(text, edits), counts: [images, links, merged.length],
+  text = replace(text, edits)
+  if (imageReference) {
+    const fallback = []
+    for (const [start, end, url] of referenceUrls(text)) if (disallowed(destination(url).host, settings)) {
+      fallback.push([start, end, '#removed-by-axiom-shield'])
+    }
+    const neutralized = mergeEdits(fallback)
+    text = replace(text, neutralized)
+    links += neutralized.length
+  }
+  return { text, counts: [images, links, merged.length],
     findings: [...new Map(ranges.map(([, , f]) => [JSON.stringify(f), f])).values()] }
 }
 

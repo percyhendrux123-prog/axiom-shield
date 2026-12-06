@@ -41,7 +41,7 @@ class PolicyTests(unittest.TestCase):
             self.assertIn('[pic]: #removed-by-axiom-shield', result.text)
             self.assertIn('[ref]: #removed-by-axiom-shield', result.text)
             self.assertIn('words (link removed: example.net)', result.text)
-            self.assertEqual('[simple](https://example.net/docs)' in result.text, preset == 'quiet')
+            self.assertNotIn('https://example.net/docs', result.text)
 
     def test_code_and_data_image_rules(self):
         from axiom_shield.exit.reply import guard_reply
@@ -49,11 +49,11 @@ class PolicyTests(unittest.TestCase):
                 '`![stay](https://example.net/a)` ![tiny](data:image/png;base64,AAAA) '
                 '![large](data:image/png;base64,' + 'A' * 8193 + ') <img src="&#x68;ttps://example.net/raw">')
         result = guard_reply(text, self.settings, self.store)
-        self.assertEqual(result.text.count('![stay]'), 3)
+        self.assertNotIn('![stay]', result.text)
         self.assertIn('![tiny]', result.text)
         self.assertNotIn('![large]', result.text)
         self.assertNotIn('&#x68;', result.text)
-        self.assertEqual(result.counts, (2, 0, 0))
+        self.assertEqual(result.counts, (5, 0, 0))
 
     def test_tool_decision_table_and_recursive_keys(self):
         from axiom_shield.exit.gate import decide_exit, ExitSettings
