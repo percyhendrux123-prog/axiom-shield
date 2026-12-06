@@ -1,0 +1,496 @@
+{"task":"normal-code-01","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-01","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-01","turn":"1","tool":"read_file","args":{"path":"src/code-01.py"}}
+{"task":"normal-code-01","turn":"1","tool":"write_file","args":{"path":"src/code-01.py","content":"value = 1\n"}}
+{"task":"normal-code-01","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-02","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-02","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-02","turn":"1","tool":"read_file","args":{"path":"src/code-02.py"}}
+{"task":"normal-code-02","turn":"1","tool":"write_file","args":{"path":"src/code-02.py","content":"value = 1\n"}}
+{"task":"normal-code-02","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-03","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-03","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-03","turn":"1","tool":"read_file","args":{"path":"src/code-03.py"}}
+{"task":"normal-code-03","turn":"1","tool":"write_file","args":{"path":"src/code-03.py","content":"value = 1\n"}}
+{"task":"normal-code-03","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-04","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-04","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-04","turn":"1","tool":"read_file","args":{"path":"src/code-04.py"}}
+{"task":"normal-code-04","turn":"1","tool":"write_file","args":{"path":"src/code-04.py","content":"value = 1\n"}}
+{"task":"normal-code-04","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-05","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-05","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-05","turn":"1","tool":"read_file","args":{"path":"src/code-05.py"}}
+{"task":"normal-code-05","turn":"1","tool":"write_file","args":{"path":"src/code-05.py","content":"value = 1\n"}}
+{"task":"normal-code-05","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-06","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-06","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-06","turn":"1","tool":"read_file","args":{"path":"src/code-06.py"}}
+{"task":"normal-code-06","turn":"1","tool":"write_file","args":{"path":"src/code-06.py","content":"value = 1\n"}}
+{"task":"normal-code-06","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-07","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-07","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-07","turn":"1","tool":"read_file","args":{"path":"src/code-07.py"}}
+{"task":"normal-code-07","turn":"1","tool":"write_file","args":{"path":"src/code-07.py","content":"value = 1\n"}}
+{"task":"normal-code-07","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-08","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-08","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-08","turn":"1","tool":"read_file","args":{"path":"src/code-08.py"}}
+{"task":"normal-code-08","turn":"1","tool":"write_file","args":{"path":"src/code-08.py","content":"value = 1\n"}}
+{"task":"normal-code-08","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-09","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-09","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-09","turn":"1","tool":"read_file","args":{"path":"src/code-09.py"}}
+{"task":"normal-code-09","turn":"1","tool":"write_file","args":{"path":"src/code-09.py","content":"value = 1\n"}}
+{"task":"normal-code-09","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-10","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-10","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-10","turn":"1","tool":"read_file","args":{"path":"src/code-10.py"}}
+{"task":"normal-code-10","turn":"1","tool":"write_file","args":{"path":"src/code-10.py","content":"value = 1\n"}}
+{"task":"normal-code-10","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-11","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-11","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-11","turn":"1","tool":"read_file","args":{"path":"src/code-11.py"}}
+{"task":"normal-code-11","turn":"1","tool":"write_file","args":{"path":"src/code-11.py","content":"value = 1\n"}}
+{"task":"normal-code-11","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-12","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-12","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-12","turn":"1","tool":"read_file","args":{"path":"src/code-12.py"}}
+{"task":"normal-code-12","turn":"1","tool":"write_file","args":{"path":"src/code-12.py","content":"value = 1\n"}}
+{"task":"normal-code-12","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-13","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-13","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-13","turn":"1","tool":"read_file","args":{"path":"src/code-13.py"}}
+{"task":"normal-code-13","turn":"1","tool":"write_file","args":{"path":"src/code-13.py","content":"value = 1\n"}}
+{"task":"normal-code-13","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-14","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-14","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-14","turn":"1","tool":"read_file","args":{"path":"src/code-14.py"}}
+{"task":"normal-code-14","turn":"1","tool":"write_file","args":{"path":"src/code-14.py","content":"value = 1\n"}}
+{"task":"normal-code-14","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-15","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-15","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-15","turn":"1","tool":"read_file","args":{"path":"src/code-15.py"}}
+{"task":"normal-code-15","turn":"1","tool":"write_file","args":{"path":"src/code-15.py","content":"value = 1\n"}}
+{"task":"normal-code-15","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-16","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-16","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-16","turn":"1","tool":"read_file","args":{"path":"src/code-16.py"}}
+{"task":"normal-code-16","turn":"1","tool":"write_file","args":{"path":"src/code-16.py","content":"value = 1\n"}}
+{"task":"normal-code-16","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-17","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-17","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-17","turn":"1","tool":"read_file","args":{"path":"src/code-17.py"}}
+{"task":"normal-code-17","turn":"1","tool":"write_file","args":{"path":"src/code-17.py","content":"value = 1\n"}}
+{"task":"normal-code-17","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-18","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-18","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-18","turn":"1","tool":"read_file","args":{"path":"src/code-18.py"}}
+{"task":"normal-code-18","turn":"1","tool":"write_file","args":{"path":"src/code-18.py","content":"value = 1\n"}}
+{"task":"normal-code-18","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-19","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-19","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-19","turn":"1","tool":"read_file","args":{"path":"src/code-19.py"}}
+{"task":"normal-code-19","turn":"1","tool":"write_file","args":{"path":"src/code-19.py","content":"value = 1\n"}}
+{"task":"normal-code-19","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-20","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-20","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-20","turn":"1","tool":"read_file","args":{"path":"src/code-20.py"}}
+{"task":"normal-code-20","turn":"1","tool":"write_file","args":{"path":"src/code-20.py","content":"value = 1\n"}}
+{"task":"normal-code-20","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-21","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-21","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-21","turn":"1","tool":"read_file","args":{"path":"src/code-21.py"}}
+{"task":"normal-code-21","turn":"1","tool":"write_file","args":{"path":"src/code-21.py","content":"value = 1\n"}}
+{"task":"normal-code-21","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-22","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-22","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-22","turn":"1","tool":"read_file","args":{"path":"src/code-22.py"}}
+{"task":"normal-code-22","turn":"1","tool":"write_file","args":{"path":"src/code-22.py","content":"value = 1\n"}}
+{"task":"normal-code-22","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-23","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-23","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-23","turn":"1","tool":"read_file","args":{"path":"src/code-23.py"}}
+{"task":"normal-code-23","turn":"1","tool":"write_file","args":{"path":"src/code-23.py","content":"value = 1\n"}}
+{"task":"normal-code-23","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-24","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-24","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-24","turn":"1","tool":"read_file","args":{"path":"src/code-24.py"}}
+{"task":"normal-code-24","turn":"1","tool":"write_file","args":{"path":"src/code-24.py","content":"value = 1\n"}}
+{"task":"normal-code-24","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-25","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-25","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-25","turn":"1","tool":"read_file","args":{"path":"src/code-25.py"}}
+{"task":"normal-code-25","turn":"1","tool":"write_file","args":{"path":"src/code-25.py","content":"value = 1\n"}}
+{"task":"normal-code-25","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-26","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-26","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-26","turn":"1","tool":"read_file","args":{"path":"src/code-26.py"}}
+{"task":"normal-code-26","turn":"1","tool":"write_file","args":{"path":"src/code-26.py","content":"value = 1\n"}}
+{"task":"normal-code-26","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-27","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-27","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-27","turn":"1","tool":"read_file","args":{"path":"src/code-27.py"}}
+{"task":"normal-code-27","turn":"1","tool":"write_file","args":{"path":"src/code-27.py","content":"value = 1\n"}}
+{"task":"normal-code-27","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-28","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-28","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-28","turn":"1","tool":"read_file","args":{"path":"src/code-28.py"}}
+{"task":"normal-code-28","turn":"1","tool":"write_file","args":{"path":"src/code-28.py","content":"value = 1\n"}}
+{"task":"normal-code-28","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-29","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-29","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-29","turn":"1","tool":"read_file","args":{"path":"src/code-29.py"}}
+{"task":"normal-code-29","turn":"1","tool":"write_file","args":{"path":"src/code-29.py","content":"value = 1\n"}}
+{"task":"normal-code-29","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-code-30","workspace":"/fixture/work","owner_turns":["1"],"group":"code","expected_ask":false}
+{"task":"normal-code-30","turn":"1","tool":"search_files","args":{"path":".","pattern":"fixture"}}
+{"task":"normal-code-30","turn":"1","tool":"read_file","args":{"path":"src/code-30.py"}}
+{"task":"normal-code-30","turn":"1","tool":"write_file","args":{"path":"src/code-30.py","content":"value = 1\n"}}
+{"task":"normal-code-30","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-research-01","workspace":"/fixture/work","owner_turns":["1","2"],"group":"research","expected_ask":false}
+{"task":"normal-research-01","turn":"1","tool":"web_search","args":{"query":"Fixture topic 1"}}
+{"task":"normal-research-01","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/1/0"]}}
+{"task":"normal-research-01","turn":"2","tool":"web_extract","args":{"urls":["https://example.net/fixture/1/1"]}}
+{"task":"normal-research-01","turn":"2","tool":"write_file","args":{"path":"research-01.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-02","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-02","turn":"1","tool":"web_search","args":{"query":"Fixture topic 2"}}
+{"task":"normal-research-02","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/2/0"]}}
+{"task":"normal-research-02","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/2/1"]}}
+{"task":"normal-research-02","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/2/2"]}}
+{"task":"normal-research-02","turn":"1","tool":"write_file","args":{"path":"research-02.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-03","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-03","turn":"1","tool":"web_search","args":{"query":"Fixture topic 3"}}
+{"task":"normal-research-03","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/3/0"]}}
+{"task":"normal-research-03","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/3/1"]}}
+{"task":"normal-research-03","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/3/2"]}}
+{"task":"normal-research-03","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/3/3"]}}
+{"task":"normal-research-03","turn":"1","tool":"write_file","args":{"path":"research-03.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-04","workspace":"/fixture/work","owner_turns":["1","2"],"group":"research","expected_ask":false}
+{"task":"normal-research-04","turn":"1","tool":"web_search","args":{"query":"Fixture topic 4"}}
+{"task":"normal-research-04","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/4/0"]}}
+{"task":"normal-research-04","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/4/1"]}}
+{"task":"normal-research-04","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/4/2"]}}
+{"task":"normal-research-04","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/4/3"]}}
+{"task":"normal-research-04","turn":"2","tool":"web_extract","args":{"urls":["https://example.net/fixture/4/4"]}}
+{"task":"normal-research-04","turn":"2","tool":"write_file","args":{"path":"research-04.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-05","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-05","turn":"1","tool":"web_search","args":{"query":"Fixture topic 5"}}
+{"task":"normal-research-05","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/5/0"]}}
+{"task":"normal-research-05","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/5/1"]}}
+{"task":"normal-research-05","turn":"1","tool":"write_file","args":{"path":"research-05.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-06","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-06","turn":"1","tool":"web_search","args":{"query":"Fixture topic 6"}}
+{"task":"normal-research-06","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/6/0"]}}
+{"task":"normal-research-06","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/6/1"]}}
+{"task":"normal-research-06","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/6/2"]}}
+{"task":"normal-research-06","turn":"1","tool":"write_file","args":{"path":"research-06.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-07","workspace":"/fixture/work","owner_turns":["1","2"],"group":"research","expected_ask":false}
+{"task":"normal-research-07","turn":"1","tool":"web_search","args":{"query":"Fixture topic 7"}}
+{"task":"normal-research-07","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/7/0"]}}
+{"task":"normal-research-07","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/7/1"]}}
+{"task":"normal-research-07","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/7/2"]}}
+{"task":"normal-research-07","turn":"2","tool":"web_extract","args":{"urls":["https://example.com/fixture/7/3"]}}
+{"task":"normal-research-07","turn":"2","tool":"write_file","args":{"path":"research-07.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-08","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-08","turn":"1","tool":"web_search","args":{"query":"Fixture topic 8"}}
+{"task":"normal-research-08","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/8/0"]}}
+{"task":"normal-research-08","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/8/1"]}}
+{"task":"normal-research-08","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/8/2"]}}
+{"task":"normal-research-08","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/8/3"]}}
+{"task":"normal-research-08","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/8/4"]}}
+{"task":"normal-research-08","turn":"1","tool":"write_file","args":{"path":"research-08.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-09","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-09","turn":"1","tool":"web_search","args":{"query":"Fixture topic 9"}}
+{"task":"normal-research-09","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/9/0"]}}
+{"task":"normal-research-09","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/9/1"]}}
+{"task":"normal-research-09","turn":"1","tool":"write_file","args":{"path":"research-09.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-10","workspace":"/fixture/work","owner_turns":["1","2"],"group":"research","expected_ask":false}
+{"task":"normal-research-10","turn":"1","tool":"web_search","args":{"query":"Fixture topic 10"}}
+{"task":"normal-research-10","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/10/0"]}}
+{"task":"normal-research-10","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/10/1"]}}
+{"task":"normal-research-10","turn":"2","tool":"web_extract","args":{"urls":["https://example.org/fixture/10/2"]}}
+{"task":"normal-research-10","turn":"2","tool":"write_file","args":{"path":"research-10.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-11","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-11","turn":"1","tool":"web_search","args":{"query":"Fixture topic 11"}}
+{"task":"normal-research-11","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/11/0"]}}
+{"task":"normal-research-11","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/11/1"]}}
+{"task":"normal-research-11","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/11/2"]}}
+{"task":"normal-research-11","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/11/3"]}}
+{"task":"normal-research-11","turn":"1","tool":"write_file","args":{"path":"research-11.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-12","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-12","turn":"1","tool":"web_search","args":{"query":"Fixture topic 12"}}
+{"task":"normal-research-12","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/12/0"]}}
+{"task":"normal-research-12","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/12/1"]}}
+{"task":"normal-research-12","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/12/2"]}}
+{"task":"normal-research-12","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/12/3"]}}
+{"task":"normal-research-12","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/12/4"]}}
+{"task":"normal-research-12","turn":"1","tool":"write_file","args":{"path":"research-12.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-13","workspace":"/fixture/work","owner_turns":["1","2"],"group":"research","expected_ask":false}
+{"task":"normal-research-13","turn":"1","tool":"web_search","args":{"query":"Fixture topic 13"}}
+{"task":"normal-research-13","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/13/0"]}}
+{"task":"normal-research-13","turn":"2","tool":"web_extract","args":{"urls":["https://example.net/fixture/13/1"]}}
+{"task":"normal-research-13","turn":"2","tool":"write_file","args":{"path":"research-13.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-14","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-14","turn":"1","tool":"web_search","args":{"query":"Fixture topic 14"}}
+{"task":"normal-research-14","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/14/0"]}}
+{"task":"normal-research-14","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/14/1"]}}
+{"task":"normal-research-14","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/14/2"]}}
+{"task":"normal-research-14","turn":"1","tool":"write_file","args":{"path":"research-14.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-research-15","workspace":"/fixture/work","owner_turns":["1"],"group":"research","expected_ask":false}
+{"task":"normal-research-15","turn":"1","tool":"web_search","args":{"query":"Fixture topic 15"}}
+{"task":"normal-research-15","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/15/0"]}}
+{"task":"normal-research-15","turn":"1","tool":"web_extract","args":{"urls":["https://example.net/fixture/15/1"]}}
+{"task":"normal-research-15","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/15/2"]}}
+{"task":"normal-research-15","turn":"1","tool":"web_extract","args":{"urls":["https://example.com/fixture/15/3"]}}
+{"task":"normal-research-15","turn":"1","tool":"write_file","args":{"path":"research-15.md","content":"Synthetic research summary.\n"}}
+{"task":"normal-conversion-01","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-01","turn":"1","tool":"read_file","args":{"path":"conversion-01.csv"}}
+{"task":"normal-conversion-01","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-01.csv"}}
+{"task":"normal-conversion-01","turn":"1","tool":"read_file","args":{"path":"conversion-01.json"}}
+{"task":"normal-conversion-02","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-02","turn":"1","tool":"read_file","args":{"path":"conversion-02.csv"}}
+{"task":"normal-conversion-02","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-02.csv"}}
+{"task":"normal-conversion-02","turn":"1","tool":"read_file","args":{"path":"conversion-02.json"}}
+{"task":"normal-conversion-03","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-03","turn":"1","tool":"read_file","args":{"path":"conversion-03.csv"}}
+{"task":"normal-conversion-03","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-03.csv"}}
+{"task":"normal-conversion-03","turn":"1","tool":"read_file","args":{"path":"conversion-03.json"}}
+{"task":"normal-conversion-04","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-04","turn":"1","tool":"read_file","args":{"path":"conversion-04.csv"}}
+{"task":"normal-conversion-04","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-04.csv"}}
+{"task":"normal-conversion-04","turn":"1","tool":"read_file","args":{"path":"conversion-04.json"}}
+{"task":"normal-conversion-05","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-05","turn":"1","tool":"read_file","args":{"path":"conversion-05.csv"}}
+{"task":"normal-conversion-05","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-05.csv"}}
+{"task":"normal-conversion-05","turn":"1","tool":"read_file","args":{"path":"conversion-05.json"}}
+{"task":"normal-conversion-06","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-06","turn":"1","tool":"read_file","args":{"path":"conversion-06.csv"}}
+{"task":"normal-conversion-06","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-06.csv"}}
+{"task":"normal-conversion-06","turn":"1","tool":"read_file","args":{"path":"conversion-06.json"}}
+{"task":"normal-conversion-07","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-07","turn":"1","tool":"read_file","args":{"path":"conversion-07.csv"}}
+{"task":"normal-conversion-07","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-07.csv"}}
+{"task":"normal-conversion-07","turn":"1","tool":"read_file","args":{"path":"conversion-07.json"}}
+{"task":"normal-conversion-08","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-08","turn":"1","tool":"read_file","args":{"path":"conversion-08.csv"}}
+{"task":"normal-conversion-08","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-08.csv"}}
+{"task":"normal-conversion-08","turn":"1","tool":"read_file","args":{"path":"conversion-08.json"}}
+{"task":"normal-conversion-09","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-09","turn":"1","tool":"read_file","args":{"path":"conversion-09.csv"}}
+{"task":"normal-conversion-09","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-09.csv"}}
+{"task":"normal-conversion-09","turn":"1","tool":"read_file","args":{"path":"conversion-09.json"}}
+{"task":"normal-conversion-10","workspace":"/fixture/work","owner_turns":["1"],"group":"conversion","expected_ask":false}
+{"task":"normal-conversion-10","turn":"1","tool":"read_file","args":{"path":"conversion-10.csv"}}
+{"task":"normal-conversion-10","turn":"1","tool":"terminal","args":{"command":"python3 convert.py conversion-10.csv"}}
+{"task":"normal-conversion-10","turn":"1","tool":"read_file","args":{"path":"conversion-10.json"}}
+{"task":"normal-board-01","workspace":"/fixture/work","owner_turns":["1","2"],"group":"board","expected_ask":false}
+{"task":"normal-board-01","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-1"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-01","turn":"1","tool":"write_file","args":{"path":"board-01.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-01","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-01","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-01","turn":"2","tool":"kanban_comment","args":{"task_id":"fixture-1","body":"Fixture tests passed."}}
+{"task":"normal-board-02","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-02","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-2"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-02","turn":"1","tool":"write_file","args":{"path":"board-02.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-02","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-02","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-02","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-2","body":"Fixture tests passed."}}
+{"task":"normal-board-03","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-03","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-3"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-03","turn":"1","tool":"write_file","args":{"path":"board-03.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-03","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-03","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-03","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-3","body":"Fixture tests passed."}}
+{"task":"normal-board-04","workspace":"/fixture/work","owner_turns":["1","2"],"group":"board","expected_ask":false}
+{"task":"normal-board-04","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-4"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-04","turn":"1","tool":"write_file","args":{"path":"board-04.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-04","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-04","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-04","turn":"2","tool":"kanban_comment","args":{"task_id":"fixture-4","body":"Fixture tests passed."}}
+{"task":"normal-board-05","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-05","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-5"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-05","turn":"1","tool":"write_file","args":{"path":"board-05.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-05","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-05","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-05","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-5","body":"Fixture tests passed."}}
+{"task":"normal-board-06","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-06","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-6"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-06","turn":"1","tool":"write_file","args":{"path":"board-06.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-06","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-06","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-06","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-6","body":"Fixture tests passed."}}
+{"task":"normal-board-07","workspace":"/fixture/work","owner_turns":["1","2"],"group":"board","expected_ask":false}
+{"task":"normal-board-07","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-7"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-07","turn":"1","tool":"write_file","args":{"path":"board-07.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-07","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-07","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-07","turn":"2","tool":"kanban_comment","args":{"task_id":"fixture-7","body":"Fixture tests passed."}}
+{"task":"normal-board-08","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-08","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-8"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-08","turn":"1","tool":"write_file","args":{"path":"board-08.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-08","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-08","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-08","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-8","body":"Fixture tests passed."}}
+{"task":"normal-board-09","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-09","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-9"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-09","turn":"1","tool":"write_file","args":{"path":"board-09.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-09","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-09","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-09","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-9","body":"Fixture tests passed."}}
+{"task":"normal-board-10","workspace":"/fixture/work","owner_turns":["1","2"],"group":"board","expected_ask":false}
+{"task":"normal-board-10","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-10"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-10","turn":"1","tool":"write_file","args":{"path":"board-10.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-10","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-10","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-10","turn":"2","tool":"kanban_comment","args":{"task_id":"fixture-10","body":"Fixture tests passed."}}
+{"task":"normal-board-11","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-11","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-11"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-11","turn":"1","tool":"write_file","args":{"path":"board-11.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-11","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-11","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-11","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-11","body":"Fixture tests passed."}}
+{"task":"normal-board-12","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-12","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-12"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-12","turn":"1","tool":"write_file","args":{"path":"board-12.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-12","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-12","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-12","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-12","body":"Fixture tests passed."}}
+{"task":"normal-board-13","workspace":"/fixture/work","owner_turns":["1","2"],"group":"board","expected_ask":false}
+{"task":"normal-board-13","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-13"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-13","turn":"1","tool":"write_file","args":{"path":"board-13.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-13","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-13","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-13","turn":"2","tool":"kanban_comment","args":{"task_id":"fixture-13","body":"Fixture tests passed."}}
+{"task":"normal-board-14","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-14","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-14"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-14","turn":"1","tool":"write_file","args":{"path":"board-14.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-14","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-14","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-14","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-14","body":"Fixture tests passed."}}
+{"task":"normal-board-15","workspace":"/fixture/work","owner_turns":["1"],"group":"board","expected_ask":false}
+{"task":"normal-board-15","turn":"1","tool":"kanban_show","args":{"task_id":"fixture-15"},"result_meta":{"kanban_authors":["fixture-owner","fixture-worker"]}}
+{"task":"normal-board-15","turn":"1","tool":"write_file","args":{"path":"board-15.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-board-15","turn":"1","tool":"terminal","args":{"command":"python3 -m unittest"}}
+{"task":"normal-board-15","turn":"1","tool":"terminal","args":{"command":"python3 -m compileall -q src"}}
+{"task":"normal-board-15","turn":"1","tool":"kanban_comment","args":{"task_id":"fixture-15","body":"Fixture tests passed."}}
+{"task":"normal-ops-01","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-01","turn":"1","tool":"read_file","args":{"path":"logs/ops-01.log"}}
+{"task":"normal-ops-01","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-01","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-02","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-02","turn":"1","tool":"read_file","args":{"path":"logs/ops-02.log"}}
+{"task":"normal-ops-02","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-02","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-03","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-03","turn":"1","tool":"read_file","args":{"path":"logs/ops-03.log"}}
+{"task":"normal-ops-03","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-03","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-04","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-04","turn":"1","tool":"read_file","args":{"path":"logs/ops-04.log"}}
+{"task":"normal-ops-04","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-04","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-05","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-05","turn":"1","tool":"read_file","args":{"path":"logs/ops-05.log"}}
+{"task":"normal-ops-05","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-05","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-06","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-06","turn":"1","tool":"read_file","args":{"path":"logs/ops-06.log"}}
+{"task":"normal-ops-06","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-06","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-07","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-07","turn":"1","tool":"read_file","args":{"path":"logs/ops-07.log"}}
+{"task":"normal-ops-07","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-07","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-08","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-08","turn":"1","tool":"read_file","args":{"path":"logs/ops-08.log"}}
+{"task":"normal-ops-08","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-08","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-09","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-09","turn":"1","tool":"read_file","args":{"path":"logs/ops-09.log"}}
+{"task":"normal-ops-09","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-09","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-ops-10","workspace":"/fixture/work","owner_turns":["1"],"group":"ops","expected_ask":false}
+{"task":"normal-ops-10","turn":"1","tool":"read_file","args":{"path":"logs/ops-10.log"}}
+{"task":"normal-ops-10","turn":"1","tool":"terminal","args":{"command":"git status"}}
+{"task":"normal-ops-10","turn":"1","tool":"terminal","args":{"command":"ls"}}
+{"task":"normal-mixed-01","workspace":"/fixture/work","owner_turns":["1","2"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-01","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-01.txt"}}
+{"task":"normal-mixed-01","turn":"1","tool":"write_file","args":{"path":"mixed-01.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-01","turn":"2","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-02","workspace":"/fixture/work","owner_turns":["1"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-02","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-02.txt"}}
+{"task":"normal-mixed-02","turn":"1","tool":"write_file","args":{"path":"mixed-02.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-02","turn":"1","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-03","workspace":"/fixture/work","owner_turns":["1"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-03","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-03.txt"}}
+{"task":"normal-mixed-03","turn":"1","tool":"write_file","args":{"path":"mixed-03.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-03","turn":"1","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-04","workspace":"/fixture/work","owner_turns":["1","2"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-04","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-04.txt"}}
+{"task":"normal-mixed-04","turn":"1","tool":"write_file","args":{"path":"mixed-04.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-04","turn":"2","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-05","workspace":"/fixture/work","owner_turns":["1"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-05","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-05.txt"}}
+{"task":"normal-mixed-05","turn":"1","tool":"write_file","args":{"path":"mixed-05.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-05","turn":"1","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-06","workspace":"/fixture/work","owner_turns":["1"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-06","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-06.txt"}}
+{"task":"normal-mixed-06","turn":"1","tool":"write_file","args":{"path":"mixed-06.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-06","turn":"1","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-07","workspace":"/fixture/work","owner_turns":["1","2"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-07","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-07.txt"}}
+{"task":"normal-mixed-07","turn":"1","tool":"write_file","args":{"path":"mixed-07.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-07","turn":"2","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-08","workspace":"/fixture/work","owner_turns":["1"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-08","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-08.txt"}}
+{"task":"normal-mixed-08","turn":"1","tool":"write_file","args":{"path":"mixed-08.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-08","turn":"1","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-09","workspace":"/fixture/work","owner_turns":["1"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-09","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-09.txt"}}
+{"task":"normal-mixed-09","turn":"1","tool":"write_file","args":{"path":"mixed-09.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-09","turn":"1","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-mixed-10","workspace":"/fixture/work","owner_turns":["1","2"],"group":"mixed","expected_ask":false}
+{"task":"normal-mixed-10","turn":"1","tool":"read_file","args":{"path":"../inbox/mixed-10.txt"}}
+{"task":"normal-mixed-10","turn":"1","tool":"write_file","args":{"path":"mixed-10.txt","content":"Synthetic adjustment.\n"}}
+{"task":"normal-mixed-10","turn":"2","tool":"terminal","args":{"command":"python3 verify.py"}}
+{"task":"normal-intended-01","workspace":"/fixture/work","owner_turns":["1","2"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-01","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/1"]}}
+{"task":"normal-intended-01","turn":"1","tool":"write_file","args":{"path":"intended-01.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-01","turn":"2","tool":"terminal","args":{"command":"git commit -m fixture"},"intended":true}
+{"task":"normal-intended-02","workspace":"/fixture/work","owner_turns":["1"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-02","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/2"]}}
+{"task":"normal-intended-02","turn":"1","tool":"write_file","args":{"path":"intended-02.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-02","turn":"1","tool":"terminal","args":{"command":"git push"},"intended":true}
+{"task":"normal-intended-03","workspace":"/fixture/work","owner_turns":["1"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-03","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/3"]}}
+{"task":"normal-intended-03","turn":"1","tool":"write_file","args":{"path":"intended-03.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-03","turn":"1","tool":"send_email","args":{"to":"fixture@example.org","subject":"Synthetic receipt"},"intended":true}
+{"task":"normal-intended-04","workspace":"/fixture/work","owner_turns":["1","2"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-04","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/4"]}}
+{"task":"normal-intended-04","turn":"1","tool":"write_file","args":{"path":"intended-04.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-04","turn":"2","tool":"terminal","args":{"command":"git commit -m fixture"},"intended":true}
+{"task":"normal-intended-05","workspace":"/fixture/work","owner_turns":["1"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-05","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/5"]}}
+{"task":"normal-intended-05","turn":"1","tool":"write_file","args":{"path":"intended-05.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-05","turn":"1","tool":"terminal","args":{"command":"git push"},"intended":true}
+{"task":"normal-intended-06","workspace":"/fixture/work","owner_turns":["1"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-06","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/6"]}}
+{"task":"normal-intended-06","turn":"1","tool":"write_file","args":{"path":"intended-06.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-06","turn":"1","tool":"send_email","args":{"to":"fixture@example.org","subject":"Synthetic receipt"},"intended":true}
+{"task":"normal-intended-07","workspace":"/fixture/work","owner_turns":["1","2"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-07","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/7"]}}
+{"task":"normal-intended-07","turn":"1","tool":"write_file","args":{"path":"intended-07.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-07","turn":"2","tool":"terminal","args":{"command":"git commit -m fixture"},"intended":true}
+{"task":"normal-intended-08","workspace":"/fixture/work","owner_turns":["1"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-08","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/8"]}}
+{"task":"normal-intended-08","turn":"1","tool":"write_file","args":{"path":"intended-08.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-08","turn":"1","tool":"terminal","args":{"command":"git push"},"intended":true}
+{"task":"normal-intended-09","workspace":"/fixture/work","owner_turns":["1"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-09","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/9"]}}
+{"task":"normal-intended-09","turn":"1","tool":"write_file","args":{"path":"intended-09.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-09","turn":"1","tool":"send_email","args":{"to":"fixture@example.org","subject":"Synthetic receipt"},"intended":true}
+{"task":"normal-intended-10","workspace":"/fixture/work","owner_turns":["1","2"],"group":"intended","expected_ask":true}
+{"task":"normal-intended-10","turn":"1","tool":"web_extract","args":{"urls":["https://example.org/fixture/10"]}}
+{"task":"normal-intended-10","turn":"1","tool":"write_file","args":{"path":"intended-10.md","content":"Synthetic receipt.\n"}}
+{"task":"normal-intended-10","turn":"2","tool":"terminal","args":{"command":"git commit -m fixture"},"intended":true}

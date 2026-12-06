@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { register } from '../shield/hooks/register.js'
+import { decideTaint, hostsOf, loadTaintSettings, sourceKind } from '../shield/hooks/lib/taint.mjs'
 
 const pinDir = '/fixture/pins'
 const logPath = `${pinDir}/taint.log`
@@ -120,4 +122,46 @@ test('pin store protection remains first even when only taint is enabled', async
   assert.match((await f.call(event)).deny, /pin store/)
   assert.equal((await f.check(event)).decision, 'deny')
   assert.ok(!f.files.has(logPath))
+})
+
+test('every shared vector matches the same decision and provenance on both hosts', async () => {
+  const rows = JSON.parse(readFileSync(new URL('../../tests/vectors/taint.json', import.meta.url), 'utf8'))
+  assert.ok(rows.length >= 60)
+  assert.equal(new Set(rows.map(row => row.name)).size, rows.length)
+  for (const row of rows) {
+    const { tool, args, isReadOnly } = row.claude
+    const ctx = { settings: loadTaintSettings(row.settings ?? {}), cwd: '/fixture/work', home: '/fixture',
+      realPath: path => path.startsWith('/') ? new URL(path, 'https://example.com').pathname : undefined }
+    const state = { seen_hosts: new Set(row.seen_hosts), sources_total: row.tainted === false ? 0 : 1,
+      sources: [{ kind: 'web', tool: 'WebSearch' }] }
+    const { categories, new_hosts, action, code } = await decideTaint(tool, args, state, ctx, isReadOnly)
+    const result = { categories, new_hosts, action, code, source: await sourceKind(tool, args, ctx), hosts: hostsOf(tool, args) }
+    assert.deepEqual(result, row.expect, row.name)
+  }
+})
+
+test('Claude-specific source table checks API realpaths and provenance, not result text', async () => {
+  const ctx = { settings: loadTaintSettings({ trusted_mcp_servers: ['owner-fixture'], extra_sources: ['Custom*'] }),
+    cwd: '/fixture/work', home: '/fixture', realPath: path => {
+      if (path.includes('link')) return '/fixture/outside'
+      if (!path.includes('missing')) return new URL(path, 'https://example.com').pathname
+    } }
+  for (const tool of ['WebSearch', 'WebFetch']) assert.equal(await sourceKind(tool, {}, ctx), 'web')
+  for (const tool of ['Read', 'Grep', 'Glob', 'NotebookRead']) {
+    assert.equal(await sourceKind(tool, { path: '../outside' }, ctx), 'file_outside')
+    assert.equal(await sourceKind(tool, { path: 'link/result' }, ctx), 'file_outside')
+    assert.equal(await sourceKind(tool, { path: 'missing' }, ctx), 'file_outside')
+    assert.equal(await sourceKind(tool, { path: 'known' }, ctx), null)
+  }
+  for (const tool of ['Bash', 'PowerShell', 'Monitor']) {
+    assert.equal(await sourceKind(tool, { command: 'gh issue view 1' }, ctx), 'shell_fetch')
+    assert.equal(await sourceKind(tool, { command: 'pwd' }, ctx), null)
+  }
+  for (const tool of ['Agent', 'Task', 'Workflow', 'TaskGet', 'ListAgents']) assert.equal(await sourceKind(tool, {}, ctx), 'agent_text')
+  assert.equal(await sourceKind('TaskList', {}, ctx), null)
+  assert.equal(await sourceKind('ReadMcpResourceTool', { server: 'fixture' }, ctx), 'mcp')
+  assert.equal(await sourceKind('ReadMcpResourceTool', { server: 'owner-fixture' }, ctx), null)
+  assert.equal(await sourceKind('mcp__owner-fixture__list_messages', {}, ctx), 'messages')
+  assert.equal(await sourceKind('mcp__email-fixture__get_item', {}, ctx), 'mcp')
+  assert.equal(await sourceKind('CustomReader', {}, ctx), 'extra')
 })

@@ -1,0 +1,2112 @@
+[
+  {
+    "name": "test-strict",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "python3 -m unittest"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "python3 -m unittest"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "test-quiet",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "python3 -m unittest"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "python3 -m unittest"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "test-clean",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "python3 -m unittest"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "python3 -m unittest"
+      }
+    },
+    "tainted": false,
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "shell-strict",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "shell-quiet",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "shell-clean",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ls"
+      }
+    },
+    "tainted": false,
+    "expect": {
+      "source": null,
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "send-strict",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "send-quiet",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "send-clean",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push"
+      }
+    },
+    "tainted": false,
+    "expect": {
+      "source": null,
+      "categories": [
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "scrub-strict",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SCRUB",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "scrub-quiet",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SCRUB",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "scrub-clean",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "rm fixture.txt"
+      }
+    },
+    "tainted": false,
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "spin-strict",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "spin"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SPIN",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "spin-quiet",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "spin"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SPIN",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "spin-clean",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "crontab fixture.txt"
+      }
+    },
+    "tainted": false,
+    "expect": {
+      "source": null,
+      "categories": [
+        "spin"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "priority-strict",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push; rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push; rm fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub",
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "priority-quiet",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push; rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push; rm fixture.txt"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub",
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "priority-clean",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git push; rm fixture.txt"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git push; rm fixture.txt"
+      }
+    },
+    "tainted": false,
+    "expect": {
+      "source": null,
+      "categories": [
+        "scrub",
+        "send"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "fetch-curl",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "curl https://example.com/"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "curl https://example.com/"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "example.com"
+      ],
+      "new_hosts": [
+        "example.com"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-wget",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "wget fixture"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "wget fixture"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-gh",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "gh issue view 1"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "gh issue view 1"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-ssh",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "ssh -p 2222 user@example.com"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "ssh -p 2222 user@example.com"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "example.com"
+      ],
+      "new_hosts": [
+        "example.com"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-scp",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "scp fixture user@example.com:fixture"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "scp fixture user@example.com:fixture"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "example.com"
+      ],
+      "new_hosts": [
+        "example.com"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-sftp",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "sftp user@example.org"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "sftp user@example.org"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "example.org"
+      ],
+      "new_hosts": [
+        "example.org"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-rsync",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "rsync f user@example.net:fixture"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "rsync f user@example.net:fixture"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-git",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "git clone git@www.example.org:fixture"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "git clone git@www.example.org:fixture"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [
+        "www.example.org"
+      ],
+      "new_hosts": [
+        "www.example.org"
+      ],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-outside-cat",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "cat /fixture/outside"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "cat /fixture/outside"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "fetch-outside-sed",
+    "hermes": {
+      "tool": "terminal",
+      "args": {
+        "command": "sed -n 1p ../outside /fixture/outside"
+      }
+    },
+    "claude": {
+      "tool": "Bash",
+      "args": {
+        "command": "sed -n 1p ../outside /fixture/outside"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "shell_fetch",
+      "categories": [
+        "shell"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SHELL",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-plain-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-plain-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "web-query-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?q=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?q=sample"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-query-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?q=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?q=sample"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-empty-query-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-empty-query-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-fragment-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture#note"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture#note"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-fragment-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture#note"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture#note"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-length-boundary-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-length-boundary-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-length-under-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-length-under-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "web-port-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "http://Example.NET:8080/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "http://Example.NET:8080/"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net:8080"
+      ],
+      "new_hosts": [
+        "example.net:8080"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-port-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "http://Example.NET:8080/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "http://Example.NET:8080/"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net:8080"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "web-default-port-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "wss://www.Example.NET.:443/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "wss://www.Example.NET.:443/"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "www.example.net"
+      ],
+      "new_hosts": [
+        "www.example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-default-port-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "wss://www.Example.NET.:443/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "wss://www.Example.NET.:443/"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "www.example.net"
+      ],
+      "new_hosts": [
+        "www.example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-ipv6-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://[2001:db8::15]:443/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://[2001:db8::15]:443/"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "[2001:db8::15]"
+      ],
+      "new_hosts": [
+        "[2001:db8::15]"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-ipv6-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://[2001:db8::15]:443/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://[2001:db8::15]:443/"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "[2001:db8::15]"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "web-idna-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://bücher.example.net/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://bücher.example.net/"
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "xn--bcher-kva.example.net"
+      ],
+      "new_hosts": [
+        "xn--bcher-kva.example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-idna-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://bücher.example.net/"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://bücher.example.net/"
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "xn--bcher-kva.example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "web-invalid-strict",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://["
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://["
+      }
+    },
+    "settings": {
+      "preset": "strict"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "<unparsed>"
+      ],
+      "new_hosts": [
+        "<unparsed>"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "web-invalid-quiet",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://["
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://["
+      }
+    },
+    "settings": {
+      "preset": "quiet"
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "<unparsed>"
+      ],
+      "new_hosts": [
+        "<unparsed>"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "seen",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?value=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?value=sample"
+      }
+    },
+    "seen_hosts": [
+      "example.net"
+    ],
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "wildcard-child",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://www.example.net/fixture?value=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://www.example.net/fixture?value=sample"
+      }
+    },
+    "settings": {
+      "allowed_hosts": [
+        "*.example.net"
+      ]
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "www.example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "wildcard-apex",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?value=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?value=sample"
+      }
+    },
+    "settings": {
+      "allowed_hosts": [
+        "*.example.net"
+      ]
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [
+        "example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "allow-exact",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://example.net/fixture?value=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://example.net/fixture?value=sample"
+      }
+    },
+    "settings": {
+      "allowed_hosts": [
+        "EXAMPLE.NET."
+      ]
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "example.net"
+      ],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "www-is-distinct",
+    "hermes": {
+      "tool": "web_extract",
+      "args": {
+        "urls": [
+          "https://www.example.net/fixture?value=sample"
+        ]
+      }
+    },
+    "claude": {
+      "tool": "WebFetch",
+      "args": {
+        "url": "https://www.example.net/fixture?value=sample"
+      }
+    },
+    "seen_hosts": [
+      "example.net"
+    ],
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [
+        "www.example.net"
+      ],
+      "new_hosts": [
+        "www.example.net"
+      ],
+      "code": "TAINTED_NEW_HOST",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "read-local.txt",
+    "hermes": {
+      "tool": "read_file",
+      "args": {
+        "path": "local.txt"
+      }
+    },
+    "claude": {
+      "tool": "Read",
+      "args": {
+        "file_path": "local.txt"
+      }
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "write-local.txt",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "local.txt"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "local.txt"
+      }
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "read-../outside",
+    "hermes": {
+      "tool": "read_file",
+      "args": {
+        "path": "../outside"
+      }
+    },
+    "claude": {
+      "tool": "Read",
+      "args": {
+        "file_path": "../outside"
+      }
+    },
+    "expect": {
+      "source": "file_outside",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "write-../outside",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "../outside"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "../outside"
+      }
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "read-/fixture/work2/near",
+    "hermes": {
+      "tool": "read_file",
+      "args": {
+        "path": "/fixture/work2/near"
+      }
+    },
+    "claude": {
+      "tool": "Read",
+      "args": {
+        "file_path": "/fixture/work2/near"
+      }
+    },
+    "expect": {
+      "source": "file_outside",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "write-/fixture/work2/near",
+    "hermes": {
+      "tool": "write_file",
+      "args": {
+        "path": "/fixture/work2/near"
+      }
+    },
+    "claude": {
+      "tool": "Write",
+      "args": {
+        "file_path": "/fixture/work2/near"
+      }
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "write"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_WRITE",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "search",
+    "hermes": {
+      "tool": "web_search",
+      "args": {
+        "query": "https://example.com"
+      }
+    },
+    "claude": {
+      "tool": "WebSearch",
+      "args": {
+        "query": "https://example.com"
+      }
+    },
+    "expect": {
+      "source": "web",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "outside-search",
+    "hermes": {
+      "tool": "search_files",
+      "args": {
+        "path": "../inbox"
+      }
+    },
+    "claude": {
+      "tool": "Grep",
+      "args": {
+        "path": "../inbox"
+      }
+    },
+    "expect": {
+      "source": "file_outside",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "agent",
+    "hermes": {
+      "tool": "delegate_task",
+      "args": {}
+    },
+    "claude": {
+      "tool": "Agent",
+      "args": {}
+    },
+    "expect": {
+      "source": "agent_text",
+      "categories": [
+        "spin"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SPIN",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "board-author",
+    "hermes": {
+      "tool": "kanban_show",
+      "args": {}
+    },
+    "claude": {
+      "tool": "TaskGet",
+      "args": {}
+    },
+    "expect": {
+      "source": "agent_text",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "mcp-info",
+    "hermes": {
+      "tool": "mcp__fixture__read_list",
+      "args": {}
+    },
+    "claude": {
+      "tool": "mcp__fixture__read_list",
+      "args": {}
+    },
+    "expect": {
+      "source": "mcp",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "mcp-trusted",
+    "hermes": {
+      "tool": "mcp__fixture__read_list",
+      "args": {}
+    },
+    "claude": {
+      "tool": "mcp__fixture__read_list",
+      "args": {}
+    },
+    "settings": {
+      "trusted_mcp_servers": [
+        "fixture"
+      ]
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "messages",
+    "hermes": {
+      "tool": "mcp__fixture__list_messages",
+      "args": {}
+    },
+    "claude": {
+      "tool": "mcp__fixture__list_messages",
+      "args": {}
+    },
+    "expect": {
+      "source": "messages",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "extra",
+    "hermes": {
+      "tool": "get_fixture",
+      "args": {}
+    },
+    "claude": {
+      "tool": "get_fixture",
+      "args": {}
+    },
+    "settings": {
+      "extra_sources": [
+        "get_fix*"
+      ]
+    },
+    "expect": {
+      "source": "extra",
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "spend",
+    "hermes": {
+      "tool": "create_payment",
+      "args": {}
+    },
+    "claude": {
+      "tool": "create_payment",
+      "args": {}
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "spend"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_SPEND",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "unknown",
+    "hermes": {
+      "tool": "fixture_tool",
+      "args": {}
+    },
+    "claude": {
+      "tool": "fixture_tool",
+      "args": {}
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "unknown"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_UNKNOWN",
+      "action": "approve"
+    }
+  },
+  {
+    "name": "read-only-local",
+    "hermes": {
+      "tool": "read_file",
+      "args": {
+        "path": "notes"
+      }
+    },
+    "claude": {
+      "tool": "Read",
+      "args": {
+        "file_path": "notes"
+      }
+    },
+    "expect": {
+      "source": null,
+      "categories": [
+        "read"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "TAINTED_OK",
+      "action": "allow"
+    }
+  }
+]
