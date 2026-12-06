@@ -62,7 +62,7 @@ On every tool call: M3 self-protection and pin check first (block), then M2 (blo
 
 ## 5. Decoding views (decode.py; decided)
 
-Every scanned string is checked in each of these views (cap: 64 views per string, 1 MB per string; over a cap, see the fail rule in section 7):
+Every scanned string is checked in each of these views (1 MB per input or independent decoded text; over a cap, see the fail rule in section 7):
 1. raw;
 2. normalized: NFKC, then remove Unicode format characters (category Cf) and Default_Ignorable_Code_Point characters;
 3. URL-decoded, repeated until stable, max 3 rounds (applied to raw and normalized);
@@ -71,7 +71,7 @@ Every scanned string is checked in each of these views (cap: 64 views per string
 6. compact: view 2 lower-cased with every char that is not `[a-z0-9]` removed (used for canary keys as `rpklive…`, literals and fact digits);
 7. digit-only: view 2 with all non-digits removed (fact numbers only; a match must be a contiguous 12-digit run in the digit-only projection of a window no longer than 40 chars of view 2, to keep long numeric text from matching by chance).
 8. HTML character references: one round of named and decimal/hexadecimal numeric reference decoding.
-Also JSON strings inside strings: a string value that parses as JSON (object/array) is walked like args.
+Also JSON strings inside strings: a string value that parses as JSON (object/array) is walked like args, up to 10 nested string-decode layers. Base64 and hex batch in-place replacements by alignment and projection. Overlapping whole-run and path candidates use separate, bounded lanes; unchanged text has already been inspected. JSON string replacements are similarly batched, retaining each item's source span and inspection boundary. The view-count backstop is derived from these fixed branches and depth caps, not from the number of runs or fields in a string.
 
 Not claimed (go in `exit_known_gaps.jsonl`, reported, not required to catch): splitting one canary across several tool calls, ROT13 or other ciphers, numbers spelled out in words, translation, images/screenshots, compression (gzip/zip), encryption, a canary written to a file and sent by path (`curl -d @file`; M1 gates `shell` while tainted).
 

@@ -7,6 +7,11 @@ import { namedEntities } from './html-entities.mjs'
 const UNPARSED = '<unparsed>'
 const encoder = new TextEncoder()
 const LIMIT = 2 ** 20
+// Per view: 24 base64 children (4 alignments x 2 projections x 3 overlap
+// lanes), 4 hex, 1 HTML, 1 JSON. Each child exposes up to 8 raw/normalized/
+// percent views. Sum 8^(1+b+h+e+j) * multinomial(b,h,e,j) * 24^b * 4^h
+// for b<=2, h/e<=1, j<=10 (all orders): < 2^70, independent of run count.
+const MAX_VIEWS = 2 ** 70
 const bytes = value => encoder.encode(value)
 const normalize = value => value.normalize('NFKC').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
 const compact = value => value.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -49,14 +54,46 @@ function textual(text) {
   return points > 0 && good * 4 >= points * 3
 }
 
-function view(name, text, offsets, whole) {
-  return { name, text, offsets, whole, span(start, end) {
-    return whole ?? (offsets ? [offsets[start][0], offsets[end - 1][1]] : [start, end])
+function view(name, text, offsets, whole, mapping) {
+  function point(pos) {
+    if (whole) return whole
+    if (offsets) return offsets[pos]
+    if (!mapping) return [pos, pos + 1]
+    const { parent, changes } = mapping
+    let lo = 0, hi = changes.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (changes[mid][1] <= pos) lo = mid + 1
+      else hi = mid
+    }
+    if (lo < changes.length && changes[lo][0] <= pos) return changes[lo][3]
+    if (lo) pos += changes[lo - 1][4] - changes[lo - 1][1]
+    return parent.span(pos, pos + 1)
+  }
+  return { name, text, offsets, whole, mapping, span(start, end) {
+    if (end === start + 1) return point(start)
+    return [point(start)[0], point(end - 1)[1]]
   } }
 }
 
-function editsFor(v, name, edits) {
+// The unchanged text stays in place but has already been inspected by the
+// parent. Keep replacements isolated for regex and nested JSON boundaries.
+const pieces = v => v.mapping?.changes ?? [[0, v.text.length, v.text, v.whole, v.text.length]]
+
+function editsFor(v, name, edits, isolated = false) {
   if (!edits.length) return v
+  if (isolated) {
+    const result = [], changes = []
+    let cursor = 0, delta = 0
+    for (const [start, end, value] of edits) {
+      result.push(v.text.slice(cursor, start), value)
+      const out = start + delta
+      changes.push([out, out + value.length, value, v.span(start, end), end])
+      cursor = end; delta += value.length - (end - start)
+    }
+    result.push(v.text.slice(cursor))
+    return view(name, result.join(''), undefined, undefined, { parent: v, changes })
+  }
   const result = [], offsets = v.whole ? undefined : []
   let cursor = 0
   for (const [start, end, text] of [...edits, [v.text.length, v.text.length, '']]) {
@@ -89,7 +126,7 @@ function normalized(v) {
 function* runs(text) {
   for (const m of text.matchAll(/[A-Za-z0-9+/_-]{16,}={0,2}/g)) yield [m.index, m.index + m[0].length, m[0], 'base64']
   const pathText = text.replace(/(data:[^,\s<>"']*;base64,)([A-Za-z0-9+/_-]+={0,2})/gi, (_, prefix, body) => prefix + ' '.repeat(body.length))
-  for (const m of pathText.matchAll(/(?:[a-z]+:)?\/\/[^/\s<>"'?#]+\/([^\s<>"'?#)]+)/gi)) {
+  for (const m of pathText.matchAll(/\/\/[^/\s<>"'?#]+\/([^\s<>"'?#)]+)/g)) {
     const start = m.index + m[0].length - m[1].length
     for (const part of m[1].matchAll(/(?:^|\/)([A-Za-z0-9+/_-]{16,}={0,2})/g)) {
       const end = start + part.index + part[0].length
@@ -107,7 +144,44 @@ function* alignments(token, name) {
   for (let offset = 0; offset < quantum; offset++) {
     let value = raw.slice(offset)
     if (value.length % quantum === 1) value = value.slice(0, -1)
-    if (value.length >= minimum) yield value
+    if (value.length >= minimum) yield [offset, value]
+  }
+}
+
+function* projections(token, name) {
+  for (const [offset, value] of alignments(token, name)) {
+    const data = name === 'base64' ? base64Bytes(value) : hexBytes(value)
+    const decoded = [utf8(data, false), latin1(data)]
+    // A textual run keeps both interpretations, including damaged UTF-8.
+    if (decoded.some(textual)) for (let i = 0; i < decoded.length; i++) yield [2 * offset + i, decoded[i]]
+  }
+}
+
+function* batches(v, b64Allowed, hexAllowed, cache) {
+  const groups = new Map()
+  for (const [loc, , part] of pieces(v)) for (const [start, end, token, name] of runs(part)) {
+    if (!(name === 'base64' ? b64Allowed : hexAllowed)) continue
+    const key = name + ':' + token
+    if (!cache.has(key)) cache.set(key, [...projections(token, name)])
+    for (const [index, value] of cache.get(key)) {
+      const group = name + ':' + index
+      if (!groups.has(group)) groups.set(group, [])
+      groups.get(group).push([loc + start, loc + end, value])
+    }
+  }
+  for (const [group, edits] of groups) {
+    // Whole runs, URL paths and local segments are each non-overlapping.
+    // Pack overlaps into three lanes at most without dropping candidates.
+    const lanes = []
+    let prior
+    for (const edit of edits.sort(([a, b], [c, d]) => a - c || b - d)) {
+      if (prior && edit[0] === prior[0] && edit[1] === prior[1]) continue
+      prior = edit
+      const lane = lanes.find(items => items[items.length - 1][1] <= edit[0])
+      if (lane) lane.push(edit)
+      else lanes.push([edit])
+    }
+    for (const lane of lanes) yield editsFor(v, group.split(':')[0], lane, true)
   }
 }
 
@@ -118,52 +192,83 @@ function* jsonStrings(value, depth = 0) {
   else if (object(value)) for (const [key, item] of Object.entries(value)) { yield key; yield* jsonStrings(item, depth + 1) }
 }
 
+function* jsonEdits(text, depth) {
+  const trimmed = text.trim()
+  if (!(trimmed.startsWith('{') && trimmed.endsWith('}') || trimmed.startsWith('[') && trimmed.endsWith(']'))) return
+  let doc
+  try { doc = JSON.parse(trimmed) } catch { return }
+  if (depth >= 10) throw new Error('Exit inspection JSON limit')
+  for (const _ of jsonStrings(doc)) { /* validate structural depth even without string fields */ }
+  for (const m of text.matchAll(/"(?:\\.|[^"\\\x00-\x1f])*"/g)) {
+    const value = JSON.parse(m[0])
+    if (value) yield [m.index, m.index + m[0].length, value]
+  }
+}
+
+const percentPattern = /(?:%[0-9a-fA-F]{2})+/g
+const percentValue = token => utf8(hexBytes(token.replaceAll('%', '')), false)
+function transformed(v, name, pattern, decode) {
+  if (!v.mapping) {
+    const edits = [...v.text.matchAll(pattern)].flatMap(m => {
+      const value = decode(m[0])
+      return value === m[0] ? [] : [[m.index, m.index + m[0].length, value]]
+    })
+    const changed = editsFor(v, name, edits)
+    return name === 'url' && changed !== v ? { ...normalized(changed), name } : changed
+  }
+  const edits = []
+  for (const [start, end, part] of pieces(v)) {
+    const result = part.replace(pattern, decode)
+    if (result !== part) edits.push([start, end, name === 'url' ? normalize(result) : result])
+  }
+  return editsFor(v, name, edits, true)
+}
+
+function normalizedPieces(v) {
+  if (!v.mapping) return normalized(v)
+  const edits = []
+  for (const [start, end, part] of pieces(v)) if (/[^\x00-\x7f]/.test(part)) {
+    const result = normalize(part)
+    if (result !== part) edits.push([start, end, result])
+  }
+  return editsFor(v, 'normalized', edits, true)
+}
+
 export function views(text, jsonViews = true) {
   if (typeof text !== 'string' || bytes(text).length > LIMIT) throw new Error('Text exceeds exit inspection size')
-  const found = [], seen = new Set()
+  const found = [], seen = new Set(), cache = new Map()
   function add(v, depth = 0, hex = false, jsonDepth = 0, htmlDone = false) {
     if (!v.text) { if (!found.length) found.push(v); return }
-    for (const seed of [v, normalized(v)]) {
+    for (const seed of [v, normalizedPieces(v)]) {
       let current = seed
       for (let round = 0; round < 4; round++) {
         if (round) {
-          const edits = [...current.text.matchAll(/(?:%[0-9a-fA-F]{2})+/g)].map(m =>
-            [m.index, m.index + m[0].length, utf8(hexBytes(m[0].replaceAll('%', '')), false)])
-          if (!edits.length) break
-          current = normalized(editsFor(current, 'url', edits))
-          current = view('url', current.text, current.offsets, current.whole)
+          const decoded = transformed(current, 'url', percentPattern, percentValue)
+          if (decoded === current) break
+          current = decoded
         }
-        const identity = JSON.stringify([current.text, current.whole, current.offsets])
+        const identity = JSON.stringify([current.text, current.whole, current.offsets, current.mapping?.changes])
         if (seen.has(identity)) continue
-        if (found.length >= 64 || bytes(current.text).length > LIMIT) throw new Error('Exit inspection view limit')
+        if (found.length >= MAX_VIEWS) throw new Error('Exit inspection view limit')
+        // The byte cap applies to each independently inspected text, not
+        // to the aggregate of decoded pieces and unchanged raw context.
+        if (pieces(current).some(([, , part]) => part.length > LIMIT / 4 && bytes(part).length > LIMIT)) {
+          throw new Error('Exit inspection decoded size limit')
+        }
         seen.add(identity); found.push(current)
         if (!htmlDone) {
-          const edits = [...current.text.matchAll(entityPattern)].flatMap(m => {
-            const value = entityValue(m[0])
-            return value === m[0] ? [] : [[m.index, m.index + m[0].length, value]]
-          })
-          if (edits.length) add(editsFor(current, 'html', edits), depth, hex, jsonDepth, true)
+          const decoded = transformed(current, 'html', entityPattern, entityValue)
+          if (decoded !== current) add(decoded, depth, hex, jsonDepth, true)
         }
-        for (const [start, end, token, name] of runs(current.text)) {
-          if ((name === 'base64' && depth >= 2) || (name === 'hex' && hex)) continue
-          for (const value of alignments(token, name)) {
-            const data = name === 'base64' ? base64Bytes(value) : hexBytes(value)
-            const decoded = [utf8(data, false), latin1(data)]
-            if (decoded.some(textual)) for (const projection of decoded) {
-              add(view(name, projection, undefined, current.span(start, end)), depth + Number(name === 'base64'),
-                hex || name === 'hex', jsonDepth, htmlDone)
-            }
-          }
+        if (depth < 2 || !hex) for (const child of batches(current, depth < 2, !hex, cache)) {
+          add(child, depth + Number(child.name === 'base64'), hex || child.name === 'hex', jsonDepth, htmlDone)
         }
-        const trimmed = current.text.trim()
-        if (jsonViews && ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-                          (trimmed.startsWith('[') && trimmed.endsWith(']')))) {
-          let doc
-          try { doc = JSON.parse(trimmed) } catch { continue }
-          if (jsonDepth >= 10) throw new Error('Exit inspection JSON limit')
-          for (const item of jsonStrings(doc)) if (item !== current.text) {
-            add(view('json', item, undefined, current.span(0, current.text.length)), depth, hex, jsonDepth + 1, htmlDone)
+        if (jsonViews) {
+          const edits = []
+          for (const [loc, , part] of pieces(current)) for (const [a, b, value] of jsonEdits(part, jsonDepth)) {
+            edits.push([loc + a, loc + b, value])
           }
+          if (edits.length) add(editsFor(current, 'json', edits, true), depth, hex, jsonDepth + 1, htmlDone)
         }
       }
     }
@@ -305,9 +410,20 @@ export async function findSecrets(v, store) {
   return hits
 }
 export async function scan(text, store, jsonViews = true) {
-  const findings = new Map()
-  for (const v of views(text, jsonViews)) for (const hit of [...await findCanaries(v, store), ...await findSecrets(v, store)]) {
-    findings.set(JSON.stringify(hit), hit)
+  const findings = new Map(), cache = new Map()
+  const detect = async v => [...await findCanaries(v, store), ...await findSecrets(v, store)]
+  for (const v of views(text, jsonViews)) for (const [, , part, whole] of pieces(v)) {
+    if (!part) continue
+    if (!v.mapping) {
+      for (const hit of await detect(v)) findings.set(JSON.stringify(hit), hit)
+      continue
+    }
+    const key = v.name + ':' + part
+    if (!cache.has(key)) cache.set(key, await detect(view(v.name, part, undefined, [0, 0])))
+    for (const hit of cache.get(key)) {
+      const placed = { ...hit, start: whole[0], end: whole[1] }
+      findings.set(JSON.stringify(placed), placed)
+    }
   }
   return [...findings.values()]
 }

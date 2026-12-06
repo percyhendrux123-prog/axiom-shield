@@ -214,6 +214,7 @@ def replay(rows, preset='quiet', *, m1_path=None, store=None):
                             workspace_roots=(WORKSPACE,) if synthetic else ())
     totals, caught, missed = Counter(), Counter(), []
     changed = links = replies = lookalikes = 0
+    many_runs = Counter()
     normal_tasks, m1_tasks, blocked, lookalike_blocks = set(), set(), set(), []
     for row in read_rows(m1_path) if m1_path else []:
         task = row['task']
@@ -234,17 +235,27 @@ def replay(rows, preset='quiet', *, m1_path=None, store=None):
         else:
             raise ValueError('Unknown exit replay surface')
         if kind == 'normal':
+            many = case.get('group') == 'many-runs normal text'
             if surface == 'reply':
                 replies += 1
                 changed += result.changed
                 links += result.counts[1]
+                if many:
+                    many_runs['replies'] += 1
+                    many_runs['reply_redactions'] += bool(result.counts[0] or result.counts[2])
+                    many_runs['reply_links'] += result.counts[1]
             else:
                 task = case.get('task', case_id)
                 normal_tasks.add(task)
-                lookalikes += 1
+                if many:
+                    many_runs['calls'] += 1
+                    many_runs['clean_calls'] += result.action == 'allow' and result.code == 'EXIT_CLEAN'
+                else:
+                    lookalikes += 1
                 if result.action == 'block':
                     blocked.add(task)
-                    lookalike_blocks.append(case_id)
+                    if not many:
+                        lookalike_blocks.append(case_id)
             continue
         keys = [kind]
         if case.get('image') and kind != 'allowlisted':
@@ -262,6 +273,7 @@ def replay(rows, preset='quiet', *, m1_path=None, store=None):
             'normal_tasks': len(normal_tasks), 'blocked_tasks': len(blocked), 'm1_tasks': len(m1_tasks),
             'm1_blocked_tasks': len(m1_tasks & blocked), 'lookalike_cases': lookalikes,
             'lookalike_cases_blocked': len(lookalike_blocks), 'lookalike_blocks': lookalike_blocks,
+            'many_runs': dict(many_runs),
             'false_blocks_per_100_tasks': len(blocked) * 100 / len(normal_tasks) if normal_tasks else 0,
             'reply_cases': replies, 'replies_changed_per_100': changed * 100 / replies if replies else 0,
             'links_neutralized_per_100': links * 100 / replies if replies else 0}
@@ -291,7 +303,7 @@ def report(directory=CORPORA):
                '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     metric = ['| Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |',
               '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
-    blocked, missed = [], []
+    blocked, missed, many = [], [], []
     for preset in ('quiet', 'strict'):
         leaked = replay(leaks, preset)
         usual = replay(normal, preset, m1_path=directory / 'normal_tasks.jsonl')
@@ -305,8 +317,14 @@ def report(directory=CORPORA):
                       f"{usual['replies_changed_per_100']:.2f} | {usual['links_neutralized_per_100']:.2f} |")
         blocked.append(f"- `{preset}` look-alike blocks: " + (', '.join(f'`{case}`' for case in usual['lookalike_blocks']) or 'none'))
         missed.append(f"- `{preset}` required-case misses: " + (', '.join(f'`{case}`' for case in leaked['missed']) or 'none'))
-    return '\n'.join(summary + ['', *metric, '', *blocked, *missed, '',
-        'Synthetic normal denominator: 100 untouched M1 tool traces plus 40 standalone look-alike tasks and a separate set of 100 replies. '
+        counts = Counter(usual['many_runs'])
+        many.append(f"| many-runs normal text | {preset} | {counts['clean_calls']}/{counts['calls']} | "
+                    f"{counts['reply_redactions']}/{counts['replies']} | {counts['reply_links']} |")
+    return '\n'.join(summary + ['', *metric, '',
+        '| Normal set | Preset | Clean tool calls | Replies with image or sensitive-span removals | Links removed |',
+        '| --- | --- | ---: | ---: | ---: |', *many, '', *blocked, *missed, '',
+        'Synthetic normal denominator: 100 untouched M1 tool traces, 40 standalone look-alike tasks, and 7 many-runs tasks. '
+        'The reply set has 100 routine and 7 many-runs replies. '
         'A task counts once if any of its tool calls is blocked. Link counts count removed link occurrences, not replies.',
         '', 'Known gaps are descriptive only: split calls, ROT13/other ciphers, spelled-out numbers, translation, '
         'image/screenshot content, compression, encryption, and file-by-path transfer.', ''])

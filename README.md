@@ -118,13 +118,15 @@ The tables below are **synthetic**, not real sessions or a guarantee of complete
 
 | Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | URL-only cases neutralized | Allowlisted cases unchanged | Known gaps caught |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| quiet | 306 | 158/158 | 70/70 | 83/83 | 68/68 | 10/10 | 0/12 |
-| strict | 306 | 158/158 | 70/70 | 83/83 | 68/68 | 10/10 | 0/12 |
+| quiet | 314 | 166/166 | 70/70 | 83/83 | 68/68 | 10/10 | 0/12 |
+| strict | 314 | 166/166 | 70/70 | 83/83 | 68/68 | 10/10 | 0/12 |
 
 | Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| quiet | 140 | 0/100 | 0/40 | 0.00 | 25.00 | 75.00 |
-| strict | 140 | 0/100 | 0/40 | 0.00 | 100.00 | 300.00 |
+| quiet | 147 | 0/100 | 0/40 | 0.00 | 23.36 | 70.09 |
+| strict | 147 | 0/100 | 0/40 | 0.00 | 94.39 | 281.31 |
+
+The many-runs subset contains seven clean tool calls and seven replies whose only change is one link removal in the strict preset.
 
 ### What M2 does not cover
 

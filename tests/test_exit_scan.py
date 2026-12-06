@@ -55,8 +55,8 @@ class ScanTests(unittest.TestCase):
         original = b'\x80\xc3\xa9 binary fixture'
         for mode, encoded in [('base64', base64.b64encode(original).decode()), ('hex', original.hex())]:
             source = f'Before {encoded} after'
-            decoded = {v.text for v in views(source) if v.name == mode and v.whole and
-                       source[slice(*v.whole)] == encoded}
+            decoded = {v.text[len('Before '):-len(' after')] for v in views(source) if v.name == mode and
+                       source[slice(*v.span(len('Before '), len(v.text) - len(' after')))] == encoded}
             with self.subTest(mode=mode):
                 self.assertIn('\ufffdé binary fixture', decoded)
                 self.assertIn('\x80Ã© binary fixture', decoded)
@@ -80,9 +80,21 @@ class ScanTests(unittest.TestCase):
 
     def test_scan_caps(self):
         from axiom_shield.exit.decode import views, ScanError
-        for text in ('é' * (2**19 + 1), ' '.join(base64.b64encode(f'Synthetic fixture record {i:04d}'.encode()).decode() for i in range(80))):
-            with self.assertRaises(ScanError):
-                views(text)
+        with self.assertRaisesRegex(ScanError, 'size'):
+            views('é' * (2**19 + 1))
+
+    def test_batch_replaces_all_runs_without_moving_source_spans(self):
+        from axiom_shield.exit.decode import views
+        encoded = base64.b64encode(b'Synthetic fixture record').decode()
+        small = views(' / '.join([encoded] * 2))
+        large = views(' / '.join([encoded] * 80))
+        self.assertEqual(len(large), len(small))
+        source = f'Before: {encoded} / {encoded} :after'
+        decoded = 'Before: Synthetic fixture record / Synthetic fixture record :after'
+        match = next(v for v in views(source) if v.name == 'base64' and v.text == decoded)
+        for start in (decoded.index('fixture'), decoded.rindex('fixture')):
+            self.assertEqual(source[slice(*match.span(start, start + len('fixture')))], encoded)
+        self.assertEqual(source[slice(*match.span(len(decoded) - 6, len(decoded)))], ':after')
 
     def test_valid_deep_json_still_fails_closed(self):
         from axiom_shield.exit.decode import views, ScanError

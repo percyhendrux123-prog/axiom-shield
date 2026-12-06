@@ -3,7 +3,7 @@ import re
 
 from ..vendor.keyleash_rules import RULES
 from .canary import verify_key
-from .decode import Finding, views
+from .decode import Finding, View, views
 
 ADDED = (
     ('aws', 'AWS access key ID', r'(?<![A-Z0-9])(AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])', False),
@@ -41,8 +41,18 @@ def find_secrets(view, store):
 
 
 def scan(text, store, *, json_views=True):
-    findings = []
+    findings, cache = [], {}
     for view in views(text, json_views=json_views):
-        findings.extend(store.find_canaries(view))
-        findings.extend(find_secrets(view, store))
+        for _, _, part, whole, _ in view.pieces():
+            if not part:
+                continue
+            if view.mapping is None:
+                findings.extend(store.find_canaries(view))
+                findings.extend(find_secrets(view, store))
+                continue
+            key = view.name, part
+            if key not in cache:
+                piece = View(view.name, part, whole=(0, 0))
+                cache[key] = store.find_canaries(piece) + find_secrets(piece, store)
+            findings.extend(Finding(f.kind, f.view, *whole, f.rule, f.label) for f in cache[key])
     return list(dict.fromkeys(findings))

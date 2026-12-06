@@ -35,10 +35,26 @@ test('decoded bytes keep UTF-8 and true Latin-1 with the original source span', 
   const original = Buffer.concat([Buffer.from([0x80, 0xc3, 0xa9]), Buffer.from(' binary fixture')])
   for (const mode of ['base64', 'hex']) {
     const encoded = original.toString(mode), source = `Before ${encoded} after`
-    const decoded = views(source).filter(v => v.name === mode && v.whole && source.slice(...v.whole) === encoded).map(v => v.text)
+    const decoded = views(source).filter(v => v.name === mode && source.slice(...v.span(7, v.text.length - 6)) === encoded)
+      .map(v => v.text.slice(7, -6))
     assert.ok(decoded.includes('\ufffdé binary fixture'), mode)
     assert.ok(decoded.includes('\x80Ã© binary fixture'), mode)
   }
+})
+
+test('a batch replaces all runs without moving source spans or spending the view cap', async () => {
+  const { views } = await lib()
+  const encoded = Buffer.from('Synthetic fixture record').toString('base64')
+  assert.equal(views(Array(80).fill(encoded).join(' / ')).length, views(Array(2).fill(encoded).join(' / ')).length)
+  assert.throws(() => views('é'.repeat(2 ** 19 + 1)), /size/)
+  const source = `Before: ${encoded} / ${encoded} :after`
+  const decoded = 'Before: Synthetic fixture record / Synthetic fixture record :after'
+  const match = views(source).find(v => v.name === 'base64' && v.text === decoded)
+  assert.ok(match)
+  for (const start of [decoded.indexOf('fixture'), decoded.lastIndexOf('fixture')]) {
+    assert.equal(source.slice(...match.span(start, start + 'fixture'.length)), encoded)
+  }
+  assert.equal(source.slice(...match.span(decoded.length - 6, decoded.length)), ':after')
 })
 
 test('reply samples and tool decisions', async () => {

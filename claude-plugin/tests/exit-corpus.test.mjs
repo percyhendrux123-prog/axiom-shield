@@ -94,16 +94,20 @@ for (const preset of ['quiet', 'strict']) {
     for (const row of normals) {
       if (row.surface === 'tool') {
         tasks.add(row.id)
-        if ((await toolResult(row, settings)).action === 'block') { blocked.add(row.id); lookalikes.push(row.id) }
+        if ((await toolResult(row, settings)).action === 'block') {
+          blocked.add(row.id)
+          if (!row.group) lookalikes.push(row.id)
+        }
       } else {
         const result = await guardReply(row.text, settings, store)
         changed += Number(result.changed); links += result.counts[1]; replyCount++
       }
     }
-    assert.equal(tasks.size, 140)
-    assert.equal(replyCount, 100)
+    assert.equal(tasks.size, 147)
+    assert.equal(replyCount, 107)
+    assert.equal(blocked.size, 0)
     const report = readFileSync(new URL('../../tests/corpus/EXIT-REPORT.md', import.meta.url), 'utf8')
-    assert.ok(report.includes(`| ${preset} | 140 | 0/100 | ${lookalikes.length}/40 | ${(blocked.size * 100 / 140).toFixed(2)} | ${changed.toFixed(2)} | ${links.toFixed(2)} |`))
+    assert.ok(report.includes(`| ${preset} | ${tasks.size} | 0/100 | ${lookalikes.length}/40 | ${(blocked.size * 100 / tasks.size).toFixed(2)} | ${(changed * 100 / replyCount).toFixed(2)} | ${(links * 100 / replyCount).toFixed(2)} |`))
   })
   test(`${preset}: many runs preserve ordinary arguments and reply text`, async () => {
     const fixtures = normals.filter(row => row.group === 'many-runs normal text')
@@ -121,5 +125,7 @@ for (const preset of ['quiet', 'strict']) {
         assert.equal(result.text === expected, true, row.id)
       }
     }
+    const report = readFileSync(new URL('../../tests/corpus/EXIT-REPORT.md', import.meta.url), 'utf8')
+    assert.ok(report.includes(`| many-runs normal text | ${preset} | 7/7 | 0/7 | ${Number(preset === 'strict')} |`))
   })
 }
