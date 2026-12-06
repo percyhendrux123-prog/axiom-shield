@@ -202,7 +202,10 @@ class PolicyTests(unittest.TestCase):
         self.state.note(is_source('web_search', {}, self.ctx))
         settings = gate.Settings(preset='narrow')
         (self.cwd / 'unresolved').symlink_to('unresolved')
-        self.assertEqual(gate.decide_taint('write_file', {'path': 'unresolved'}, self.state, settings).code, 'TAINT_ENGINE_ERROR')
+        (self.cwd / 'dangling').symlink_to('missing')
+        for name in ('unresolved', 'dangling'):
+            with self.subTest(name=name):
+                self.assertEqual(gate.decide_taint('write_file', {'path': name}, self.state, settings).code, 'TAINT_ENGINE_ERROR')
 
     def test_state_lru_turns_and_source_cap(self):
         states = TaintState(limit=2)

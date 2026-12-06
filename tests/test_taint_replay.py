@@ -71,6 +71,13 @@ class ReplayTests(unittest.TestCase):
         with patch.dict('os.environ', {'HOME': '/fixture/work'}):
             self.assertEqual(report(CORPORA), (CORPORA / 'REPORT.md').read_text())
 
+    def test_synthetic_report_ignores_tempdir_inside_agent_config(self):
+        with TemporaryDirectory() as tmp:
+            config_dir = Path(tmp) / '.hermes'
+            config_dir.mkdir()
+            with patch('tempfile.tempdir', str(config_dir)):
+                self.assertEqual(report(CORPORA), (CORPORA / 'REPORT.md').read_text())
+
     def test_replay_only_refines_native_board_evidence(self):
         vectors = json.loads((CORPORA.parent / 'vectors/taint.json').read_text())
         vector = next(row for row in vectors if row['name'] == 'board-trusted')

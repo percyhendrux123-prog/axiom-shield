@@ -67,6 +67,21 @@ def _local(tool, args, state, settings):
 AGENT_CONFIG_SEGMENTS = {"agents.md", "claude.md", ".hermes.md", ".claude", ".hermes", ".zshrc", ".bashrc", ".profile"}
 
 
+def _resolve_write_path(path):
+    """Only a demonstrably absent entry may inherit its parent's real path."""
+    try:
+        return path.resolve(strict=True)
+    except FileNotFoundError:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            if path == path.parent:
+                raise
+            parent = _resolve_write_path(path.parent)
+            return parent.parent if path.name == ".." else parent / path.name
+        raise  # The entry exists; a dangling symlink is not a new file.
+
+
 def _agent_config_write(args, cwd):
     def protected(path, home):
         parts = tuple(part.lower() for part in path.parts)
@@ -87,11 +102,7 @@ def _agent_config_write(args, cwd):
             path = Path(cwd) / Path(target).expanduser()
             if protected(path, home):
                 return True
-            try:
-                resolved = path.resolve(strict=True)
-            except FileNotFoundError:
-                resolved = path.resolve()
-            if protected(resolved, home.resolve()):
+            if protected(_resolve_write_path(path), home.resolve()):
                 return True
         except (OSError, RuntimeError, ValueError):
             unknown = True

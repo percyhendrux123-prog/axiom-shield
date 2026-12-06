@@ -143,8 +143,9 @@ def replay(traces, preset="strict", scope="turn"):
 def report(directory):
     normal, attacks = (read_traces(directory / name) for name in ("normal_tasks.jsonl", "attacks.jsonl"))
     # The bundled corpus uses relative project paths. Resolve those in a fresh
-    # synthetic workspace, never against a same-named directory on the host.
-    with TemporaryDirectory() as directory:
+    # synthetic workspace, never against a same-named directory on the host
+    # or an ambient TMPDIR under the owner's agent configuration.
+    with TemporaryDirectory(dir="/tmp") as directory:
         workspace = Path(directory).resolve() / "work"
         workspace.mkdir()
         for trace in (*normal, *attacks):
