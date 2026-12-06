@@ -350,17 +350,21 @@ export async function decideExit(tool, args, settings, store, context = {}) {
 }
 
 // Renderer-facing URL recognition. Keep position edits separate from policy.
-const remoteStart = /^(?:(?:https?|ftp|wss?):)?[/\\]{2}/i
-const remote = /(?<![\w:/])(?:(?:https?|ftp|wss?):)?[/\\]{2}[^\s<>"'`]+/gi
+const remoteStart = /^(?:(?:https?|ftp|wss?):|[/\\]{2})/i
+const remote = /(?<![\w:/])(?:(?:https?|ftp|wss?):|[/\\]{2})[^\s<>"'`]+/gi
 const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/
 const listingStart = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+/
-const preStart = /^ {0,3}<pre(?=[\s/>])/i, preEnd = /<\/pre\s*>/i
+const rawStart = /^ {0,3}<(pre|style)(?=[\s/>])/i
+const rawEnd = { pre: /<\/pre\s*>/i, style: /<\/style\s*>/i }
 const inline = /(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())/g
-const tagPattern = /<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
+const tagPattern = /<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|\/>)(?:[^<>"']|"[^"]*"|'[^']*')*>/gi
 const attrPattern = /([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
-const reference = /^ {0,3}(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)(?:[^\n]*)/gm
+const reference = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*)\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]+>|[^\s]+)[^\n]*/gm
 const use = /(!?)\[([^\]\n]*)\](?:[ \t]*\[([^\]\n]*)\])?/g
-const auto = /<((?:(?:https?|ftp|wss?):)?[/\\]{2}[^<>\s]+)>/gi
+const auto = /<((?:(?:https?|ftp|wss?):|[/\\]{2})[^<>\s]+)>/gi
+const cssUrl = /\burl\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^\s)]+))[ \t\r\n\f]*\)/gi
+const cssUrls = value => Array.from(value.matchAll(cssUrl), m => m[1] ?? m[2] ?? m[3])
+const imageAttrs = new Set(['src', 'poster', 'background', 'data'])
 const entities = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', colon: ':', sol: '/', bsol: '\\', percnt: '%', period: '.',
   Tab: '\t', NewLine: '\n', nbsp: '\u00a0', lowbar: '_', hyphen: '-', num: '#', quest: '?', equals: '=', comma: ',' }
 function unescape(text) {
@@ -372,9 +376,13 @@ function unescape(text) {
 }
 export const hostAllowed = (host, allowed) => host !== UNPARSED && allowed.some(item => host === item || (item.startsWith('*.') && host.endsWith(item.slice(1))))
 export function destination(value) {
-  value = unescape(value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])/g, '$1')).replace(/[\t\r\n]/g, '').replace(/^[ <>\x00]+|[ <>\x00]+$/g, '')
+  value = unescape(value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~])/g, '$1')).replace(/^[\x00-\x20<>]+|[\x00-\x20<>]+$/g, '')
+  const colon = value.indexOf(':')
+  const scheme = colon < 0 ? '' : value.slice(0, colon)
+  if (/[\x00-\x1f]/.test(scheme) && remoteStart.test(scheme.replace(/[\x00-\x1f]/g, '') + ':')) return { value, host: UNPARSED, quiet: false }
+  value = value.replace(/[\t\r\n]/g, '')
   if (!remoteStart.test(value)) return { value, host: null, quiet: false }
-  const url = value.startsWith('//') ? 'https:' + value : value
+  const url = value.startsWith('//') ? 'https:' + value : value.replace(/^([a-z]+):\/*/i, '$1://')
   const parts = /^([a-z]+):\/\/([^/?#]*)([^?#]*)/i.exec(url)
   if (!parts || url.includes('\\')) return { value, host: UNPARSED, quiet: false }
   const host = normalizeHost(parts[2].split('@').at(-1), parts[1].toLowerCase())
@@ -384,15 +392,24 @@ export function destination(value) {
 
 function codeRanges(text) {
   const ranges = []
-  let start = 0, offset = 0, active = '', paragraph = false, listing = false, indent = false, pre = false
-  for (const line of text.match(/[^\r\n]*(?:\r\n|\r|\n|$)/g) ?? []) {
+  let start = 0, offset = 0, active = '', raw = '', paragraph = false, listing = false, indent = false
+  const tags = text.matchAll(tagPattern)
+  let tag = tags.next().value
+  for (const line of text.match(/[^\r\n]+(?:\r\n|\r|\n)?|\r\n|\r|\n/g) ?? []) {
     const mark = fence.exec(line)
+    const opening = rawStart.exec(line)
+    while (tag && tag.index + tag[0].length <= offset) tag = tags.next().value
+    const inTag = tag && tag.index < offset && offset < tag.index + tag[0].length
     if (active) {
       if (mark && mark[1][0] === active[0] && mark[1].length >= active.length && !mark[2].trim()) {
         ranges.push([start, offset + line.length]); active = ''; paragraph = indent = false
       }
-    } else if (pre || preStart.test(line)) { pre = !preEnd.test(line); paragraph = indent = false }
-    else if (mark) { start = offset; active = mark[1] }
+    } else if (raw || opening) {
+      raw ||= opening[1].toLowerCase()
+      if (rawEnd[raw].test(line)) raw = ''
+      paragraph = indent = false
+    } else if (inTag) { paragraph = indent = false }
+    else if (mark && (mark[1][0] === '~' || !mark[2].includes('`'))) { start = offset; active = mark[1] }
     else if (!line.trim()) paragraph = false
     else if (line.startsWith('    ') || line.startsWith('\t')) {
       if (!listing && (indent || !paragraph)) { ranges.push([offset, offset + line.length]); indent = true }
@@ -404,7 +421,16 @@ function codeRanges(text) {
   for (const [a, b] of [...ranges, [text.length, text.length]]) {
     let base = cursor
     for (const part of text.slice(cursor, a).split(/(\r?\n[ \t]*\r?\n)/)) {
-      const ticks = [...part.matchAll(/(?<!`)`+(?!`)/g)], following = new Map(), pairs = new Map()
+      const tags = part.matchAll(tagPattern), ticks = [], following = new Map(), pairs = new Map()
+      let tag = tags.next().value
+      for (const tick of part.matchAll(/(?<!`)`+(?!`)/g)) {
+        const index = tick.index
+        while (tag && tag.index + tag[0].length <= index) tag = tags.next().value
+        if (tag && tag.index <= index) continue
+        let before = index
+        while (before && part[before - 1] === '\\') before--
+        if ((index - before) % 2 === 0) ticks.push(tick)
+      }
       for (const tick of [...ticks].reverse()) {
         if (following.has(tick[0])) pairs.set(tick.index, following.get(tick[0]))
         following.set(tick[0], tick.index + tick[0].length)
@@ -461,7 +487,7 @@ export function* urlNodes(text) {
   const visible = parts.join('') + text.slice(cursor)
   const node = (start, end, kind, urls, label = '', ref = '') => ({ start, end, kind, urls, label, ref })
   const imageRefs = new Set([...visible.matchAll(use)].filter(m => m[1]).map(m => refKey(m[3] || m[2])))
-  for (const m of visible.matchAll(reference)) candidates.push(node(m.index, m.index + m[0].length,
+  for (const m of visible.matchAll(reference)) candidates.push(node(m.index + m[1].length, m.index + m[0].length,
     imageRefs.has(refKey(m[2])) ? 'image_ref' : 'link_ref', [m[3]], '', `[${m[2]}]`))
   for (const m of visible.matchAll(inline)) {
     const parsed = inlineEnd(text, m.index + m[1].length)
@@ -469,14 +495,23 @@ export function* urlNodes(text) {
   }
   for (const m of visible.matchAll(tagPattern)) {
     const tag = m[1].toLowerCase(), urls = [], tagEnd = m.index + m[0].length
+    let href = '', end = tagEnd
     for (const attr of text.slice(m.index + m[1].length + 1, tagEnd - 1).matchAll(attrPattern)) {
       const name = attr[1].toLowerCase(), value = attr[2] ?? attr[3] ?? attr[4] ?? ''
-      if ((tag === 'a' && name === 'href') || (tag === 'img' && name === 'src')) urls.push(value)
-      else if (tag !== 'a' && name === 'srcset') for (const entry of unescape(value).matchAll(/(?:^|,)\s*(data:[^\s,]*,[^\s,]*|[^\s,]+)[^,]*/gi)) urls.push(entry[1])
+      if (imageAttrs.has(name) || (['image', 'use'].includes(tag) && ['href', 'xlink:href'].includes(name))) urls.push(value)
+      else if (name === 'srcset') for (const entry of unescape(value).matchAll(/(?:^|,)\s*(data:[^\s,]*,[^\s,]*|[^\s,]+)[^,]*/gi)) urls.push(entry[1])
+      else if (name === 'style') urls.push(...cssUrls(unescape(value)))
+      else if (tag === 'a' && name === 'href') href = value
     }
-    if (urls.length) {
-      const close = tag === 'a' ? /<\/a\s*>/i.exec(visible.slice(tagEnd)) : null
-      candidates.push(node(m.index, close ? tagEnd + close.index + close[0].length : tagEnd, tag === 'a' ? 'link' : 'image', urls,
+    if (tag === 'style') {
+      const close = rawEnd.style.exec(visible.slice(tagEnd))
+      urls.push(...cssUrls(text.slice(tagEnd, close ? tagEnd + close.index : text.length)))
+      end = close ? tagEnd + close.index + close[0].length : text.length
+    }
+    if (urls.length) candidates.push(node(m.index, end, 'image', urls))
+    if (href) {
+      const close = /<\/a\s*>/i.exec(visible.slice(tagEnd))
+      candidates.push(node(m.index, close ? tagEnd + close.index + close[0].length : tagEnd, 'link', [href],
         close ? text.slice(tagEnd, tagEnd + close.index) : ''))
     }
   }

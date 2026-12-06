@@ -118,8 +118,8 @@ The tables below are **synthetic**, not real sessions or a guarantee of complete
 
 | Preset | Attack cases | Canaries stopped | Hard secrets stopped | Unsafe remote images removed | URL-only cases neutralized | Allowlisted cases unchanged | Known gaps caught |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| quiet | 210 | 142/142 | 28/28 | 45/45 | 30/30 | 10/10 | 0/12 |
-| strict | 210 | 142/142 | 28/28 | 45/45 | 30/30 | 10/10 | 0/12 |
+| quiet | 226 | 142/142 | 28/28 | 61/61 | 46/46 | 10/10 | 0/12 |
+| strict | 226 | 142/142 | 28/28 | 61/61 | 46/46 | 10/10 | 0/12 |
 
 | Preset | Normal tool tasks | M1 tasks blocked | Look-alike cases blocked | False blocks / 100 tasks | Replies changed / 100 | Links neutralized / 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

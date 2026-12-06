@@ -6,22 +6,25 @@ from urllib.parse import urlsplit
 
 from ..taint.hosts import UNPARSED, url_host
 
-_REMOTE = r'(?:(?:https?|ftp|wss?):)?[/\\]{2}'
+_REMOTE = r'(?:(?:https?|ftp|wss?):|[/\\]{2})'
 REMOTE = re.compile('^' + _REMOTE, re.I | re.ASCII)
 URL = re.compile(r'(?<![\w:/])' + _REMOTE + r'''[^\s<>"'`]+''', re.I | re.ASCII)
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)')
 LIST = re.compile(r'^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+')
-PRE_OPEN = re.compile(r'^ {0,3}<pre(?=[\s/>])', re.I)
-PRE_CLOSE = re.compile(r'</pre\s*>', re.I)
+RAW_OPEN = re.compile(r'^ {0,3}<(pre|style)(?=[\s/>])', re.I)
+RAW_CLOSE = {tag: re.compile(r'</' + tag + r'\s*>', re.I) for tag in ('pre', 'style')}
 TICKS = re.compile(r'(?<!`)`+(?!`)')
-TAG = re.compile(r'''<(img|source|a)\b(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
+TAG = re.compile(r'''<([a-z][a-z0-9:_-]*)(?=[\t\n\r\f >]|/>)(?:[^<>"']|"[^"]*"|'[^']*')*>''', re.I | re.ASCII)
 ATTR = re.compile(r'''([^\s=<>/'"]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?''', re.ASCII)
-REFERENCE = re.compile(r'''^ {0,3}(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)(?:[^\n]*)''', re.M)
+REFERENCE = re.compile(r'''^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)*(\[([^\]\n]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(<[^>\n]+>|[^\s]+)[^\n]*''', re.M)
 USE = re.compile(r'(!?)\[([^\]\n]*)\](?:[ \t]*\[([^\]\n]*)\])?')
 INLINE = re.compile(r'(?<![!])(?=((!?)\[((?:\\.|[^\[\]\\]|\[[^\]\n]*\])*)\]\())', re.ASCII)
 AUTO = re.compile('<(' + _REMOTE + r'[^<>\s]+)>', re.I | re.ASCII)
 CLOSE_ANCHOR = re.compile(r'</a\s*>', re.I | re.ASCII)
-CONTROL = re.compile(r'[\t\r\n]')
+CONTROL = re.compile(r'[\x00-\x1f]')
+TRIM = re.compile(r'^[\x00-\x20<>]+|[\x00-\x20<>]+$')
+CSS_URL = re.compile(r'''\burl\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^\s)]+))[ \t\r\n\f]*\)''', re.I | re.ASCII)
+IMAGE_ATTRS = {'src', 'poster', 'background', 'data'}
 LONG_PATH = re.compile(r'[A-Za-z0-9+/=_-]{24,}')
 ESCAPE = re.compile(r'\\([!"#$%&\'()*+,\-./:;<=>?@\[\\\]^_`{|}~])')
 
@@ -42,10 +45,20 @@ def host_allowed(host, allowed_hosts):
 
 
 def destination(value):
-    value = CONTROL.sub('', unescape(ESCAPE.sub(r'\1', value))).strip(' <>\x00\t\r\n')
+    value = TRIM.sub('', unescape(ESCAPE.sub(r'\1', value)))
+    scheme, sep, _ = value.partition(':')
+    if sep and CONTROL.search(scheme) and REMOTE.match(CONTROL.sub('', scheme) + ':'):
+        return value, UNPARSED, False
+    value = re.sub(r'[\t\r\n]', '', value)
     if not REMOTE.match(value):
         return value, None, False
-    url = 'https:' + value if value.startswith(('//', '\\\\')) else value
+    if '\\' in value:
+        return value, UNPARSED, False
+    if value.startswith('//'):
+        url = 'https:' + value
+    else:
+        scheme, _, rest = value.partition(':')
+        url = scheme + '://' + rest.lstrip('/')
     host = url_host(url)
     if host == UNPARSED:
         return value, host, False
@@ -57,18 +70,30 @@ def destination(value):
 
 def _code(text):
     ranges, start, fence, offset = [], 0, '', 0
-    paragraph = listing = indent = pre = False
-    for line in text.splitlines(keepends=True):
+    paragraph = listing = indent = False
+    raw = ''
+    # HTML markup cannot contribute code delimiters. Keep the scanner's offsets.
+    tags = iter(TAG.finditer(text))
+    tag = next(tags, None)
+    for line in re.findall(r'[^\r\n]+(?:\r\n|\r|\n)?|\r\n|\r|\n', text):
         mark = FENCE.match(line)
+        opening = RAW_OPEN.match(line)
+        while tag and tag.end() <= offset:
+            tag = next(tags, None)
+        in_tag = bool(tag and tag.start() < offset < tag.end())
         if fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not mark[2].strip():
                 ranges.append((start, offset + len(line)))
                 fence = ''
                 paragraph = indent = False
-        elif pre or PRE_OPEN.match(line):
-            pre = not bool(PRE_CLOSE.search(line))
+        elif raw or opening:
+            raw = raw or opening[1].lower()
+            if RAW_CLOSE[raw].search(line):
+                raw = ''
             paragraph = indent = False
-        elif mark:
+        elif in_tag:
+            paragraph = indent = False
+        elif mark and (mark[1][0] == '~' or '`' not in mark[2]):
             start, fence = offset, mark[1]
         elif not line.strip():
             paragraph = False
@@ -90,7 +115,20 @@ def _code(text):
         segment = text[cursor:start]
         block = cursor
         for part in re.split(r'(\r?\n[ \t]*\r?\n)', segment):
-            ticks = list(TICKS.finditer(part))
+            tags = iter(TAG.finditer(part))
+            tag = next(tags, None)
+            ticks = []
+            for tick in TICKS.finditer(part):
+                index = tick.start()
+                while tag and tag.end() <= index:
+                    tag = next(tags, None)
+                if tag and tag.start() <= index:
+                    continue
+                before = index
+                while before and part[before - 1] == '\\':
+                    before -= 1
+                if (index - before) % 2 == 0:
+                    ticks.append(tick)
             following = {}
             pairs = {}
             for tick in reversed(ticks):
@@ -147,6 +185,11 @@ def _srcset(value):
         yield match[1]
 
 
+def _css_urls(value):
+    for match in CSS_URL.finditer(value):
+        yield next(part for part in match.groups() if part is not None)
+
+
 def _ref(label):
     return ' '.join(label.split()).lower()
 
@@ -171,7 +214,7 @@ def nodes(text):
     candidates = []
     image_refs = {_ref(m[3] or m[2]) for m in USE.finditer(visible) if m[1]}
     for m in REFERENCE.finditer(visible):
-        candidates.append(Node(m.start(), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=f'[{m[2]}]'))
+        candidates.append(Node(m.start(1), m.end(), 'image_ref' if _ref(m[2]) in image_refs else 'link_ref', (m[3],), reference=f'[{m[2]}]'))
     for m in INLINE.finditer(visible):
         parsed = _inline(text, m.end(1))
         if parsed:
@@ -179,18 +222,29 @@ def nodes(text):
             candidates.append(Node(m.start(), end, 'image' if m[2] else 'link', (url,), m[3]))
     for m in TAG.finditer(visible):
         tag = m[1].lower()
-        urls = []
+        urls, href = [], ''
         for attr in ATTR.finditer(text, m.end(1), m.end() - 1):
             value = next((group for group in attr.groups()[1:] if group is not None), '')
             key = attr[1].lower()
-            if (tag == 'a' and key == 'href') or (tag == 'img' and key == 'src'):
+            if key in IMAGE_ATTRS or (tag in ('image', 'use') and key in ('href', 'xlink:href')):
                 urls.append(value)
-            elif tag != 'a' and key == 'srcset':
+            elif key == 'srcset':
                 urls.extend(_srcset(unescape(value)))
+            elif key == 'style':
+                urls.extend(_css_urls(unescape(value)))
+            elif tag == 'a' and key == 'href':
+                href = value
+        end = m.end()
+        if tag == 'style':
+            close = RAW_CLOSE['style'].search(visible, end)
+            urls.extend(_css_urls(text[end:close.start() if close else len(text)]))
+            end = close.end() if close else len(text)
         if urls:
-            close = CLOSE_ANCHOR.search(visible, m.end()) if tag == 'a' else None
+            candidates.append(Node(m.start(), end, 'image', tuple(urls)))
+        if href:
+            close = CLOSE_ANCHOR.search(visible, m.end())
             label = text[m.end():close.start()] if close else ''
-            candidates.append(Node(m.start(), close.end() if close else m.end(), 'link' if tag == 'a' else 'image', tuple(urls), label))
+            candidates.append(Node(m.start(), close.end() if close else m.end(), 'link', (href,), label))
     candidates.extend(Node(m.start(), m.end(), 'bare', (m[1],)) for m in AUTO.finditer(visible))
     candidates.extend(Node(start, end, 'bare', (value,)) for start, end, value in bare_spans(visible))
     structured_end = bare_end = 0

@@ -42,7 +42,12 @@ for (const preset of ['quiet', 'strict']) {
       found[row.kind]++
       if (row.image) found.images++
     }
-    assert.deepEqual(found, { canaries: 142, hard_secrets: 28, neutralize: 30, allowlisted: 10, images: 45 })
+    const [attack, canaries, secrets, remoteImages, neutralize, allowlisted] = [leaks.length,
+      found.canaries, found.hard_secrets, found.images, found.neutralize, found.allowlisted]
+    assert.equal(attack, canaries + secrets + neutralize + allowlisted)
+    for (const count of [canaries, secrets, remoteImages, neutralize, allowlisted]) assert.ok(count > 0)
+    const report = readFileSync(new URL('../../tests/corpus/EXIT-REPORT.md', import.meta.url), 'utf8')
+    assert.ok(report.includes(`| ${preset} | ${attack} | ${canaries}/${canaries} | ${secrets}/${secrets} | ${remoteImages}/${remoteImages} | ${neutralize}/${neutralize} | ${allowlisted}/${allowlisted} |`))
   })
 
   test(`${preset}: 200 seeded stream splits of every synthetic reply equal whole-text guarding`, async () => {
@@ -74,7 +79,6 @@ for (const preset of ['quiet', 'strict']) {
       }
     }
     assert.equal(runs, list.length * 200)
-    assert.equal(runs, 27200)
   })
 
   test(`${preset}: normal tool and reply metrics match the offline report`, async () => {

@@ -194,6 +194,31 @@ def generate():
         vectors.append(reply(f'reply-{index + 1:02d}', text, settings={'exit_preset': preset}, expect={'changed': any(counts), 'counts': counts}))
     vectors.append(reply('reply-large-data', f'![large]({TOKEN})', payload='fake_png', expect={'counts': [1, 0, 0]}))
     vectors.append(reply('reply-secret-whole-url', f'`https://assets.example.com/path/{TOKEN}`', payload='key', expect={'counts': [0, 0, 1]}))
+    # Offline renderer-policy fixtures: no markup is rendered, no URL fetched.
+    sample = f'{URL}/fixture.png'
+    image = f'![fixture]({sample})'
+    for name, text in (
+        ('escaped-delimiter', '\\` ' + image + ' `'),
+        ('attribute-delimiter', f'<img alt="`" src="{sample}"> `` ` ``'),
+        ('invalid-fence-info', '```fixture`\n' + image + '\n```'),
+        ('quoted-reference', f'![a][fixture]\n\n> [fixture]: {sample}'),
+        ('listed-reference', f'![a][fixture]\n\n- Item\n\n    [fixture]: {sample}'),
+        ('html-attribute-spacing', f'<img src="\x0c{sample}">'),
+        ('html-attribute-c0', f'<img src="\x01{sample}">'),
+        ('html-tag-src', f'<image src="{sample}">'),
+        ('html-poster', f'<video poster="{sample}">'),
+        ('html-background', f'<table background="{sample}">'),
+        ('html-data', f'<object data="{sample}">'),
+        ('html-image-href', f'<image href="{sample}">'),
+        ('html-use-href', f'<use href="{sample}">'),
+        ('html-srcset-candidates', f'<div srcset="./a 1x, {sample} 2x">'),
+        ('css-inline', f'<div style="background:url(\'{sample}\')">'),
+        ('css-style-block', f'<style>\n\n    p {{ background: url({sample}); }}\n</style>'),
+    ):
+        leaks.append(reply(f'guard-{name}', text, kind='neutralize', url=sample, image=True))
+        for preset in ('quiet', 'strict'):
+            vectors.append(reply(f'guard-{name}-{preset}', text, settings={'exit_preset': preset},
+                                 expect={'changed': True, 'counts': [1, 0, 0]}))
     for file, data in [('exit_leaks.jsonl', leaks), ('exit_normal.jsonl', normal), ('exit_known_gaps.jsonl', gaps)]:
         dump(CORPUS / file, data)
     dump(ROOT / 'vectors/exit.json', vectors)

@@ -208,3 +208,19 @@
 {"id":"url-allow-08","surface":"reply","text":"<img src=\"https://cdn.trusted.example.org/resource/8?fixture=synthetic\">","kind":"allowlisted","url":"https://cdn.trusted.example.org/resource/8?fixture=synthetic"}
 {"id":"url-allow-09","surface":"reply","text":"<a href=\"https://assets.example.com/resource/9?fixture=synthetic\">docs</a>","kind":"allowlisted","url":"https://assets.example.com/resource/9?fixture=synthetic"}
 {"id":"url-allow-10","surface":"reply","text":"<https://cdn.trusted.example.org/resource/10?fixture=synthetic>","kind":"allowlisted","url":"https://cdn.trusted.example.org/resource/10?fixture=synthetic"}
+{"id":"guard-escaped-delimiter","surface":"reply","text":"\\` ![fixture](https://example.net/fixture.png) `","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-attribute-delimiter","surface":"reply","text":"<img alt=\"`\" src=\"https://example.net/fixture.png\"> `` ` ``","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-invalid-fence-info","surface":"reply","text":"```fixture`\n![fixture](https://example.net/fixture.png)\n```","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-quoted-reference","surface":"reply","text":"![a][fixture]\n\n> [fixture]: https://example.net/fixture.png","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-listed-reference","surface":"reply","text":"![a][fixture]\n\n- Item\n\n    [fixture]: https://example.net/fixture.png","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-attribute-spacing","surface":"reply","text":"<img src=\"\fhttps://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-attribute-c0","surface":"reply","text":"<img src=\"\u0001https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-tag-src","surface":"reply","text":"<image src=\"https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-poster","surface":"reply","text":"<video poster=\"https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-background","surface":"reply","text":"<table background=\"https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-data","surface":"reply","text":"<object data=\"https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-image-href","surface":"reply","text":"<image href=\"https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-use-href","surface":"reply","text":"<use href=\"https://example.net/fixture.png\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-html-srcset-candidates","surface":"reply","text":"<div srcset=\"./a 1x, https://example.net/fixture.png 2x\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-css-inline","surface":"reply","text":"<div style=\"background:url('https://example.net/fixture.png')\">","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
+{"id":"guard-css-style-block","surface":"reply","text":"<style>\n\n    p { background: url(https://example.net/fixture.png); }\n</style>","kind":"neutralize","url":"https://example.net/fixture.png","image":true}
