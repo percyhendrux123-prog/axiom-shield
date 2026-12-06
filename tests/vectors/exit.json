@@ -3940,6 +3940,158 @@
   }
  },
  {
+  "id": "guard-r-canary-hex_invalid_prefix-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex_invalid_prefix",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-r-canary-hex_invalid_prefix-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex_invalid_prefix",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-t-canary-hex_invalid_prefix-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex_invalid_prefix",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-t-canary-hex_invalid_prefix-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "hex_invalid_prefix",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-r-canary-base64_invalid_suffix-quiet",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64_invalid_suffix",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-r-canary-base64_invalid_suffix-strict",
+  "surface": "reply",
+  "text": "{{payload}}",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64_invalid_suffix",
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
+  "id": "guard-t-canary-base64_invalid_suffix-quiet",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64_invalid_suffix",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "quiet"
+  }
+ },
+ {
+  "id": "guard-t-canary-base64_invalid_suffix-strict",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "kind": "canaries",
+  "encoding": "base64_invalid_suffix",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  },
+  "settings": {
+   "exit_preset": "strict"
+  }
+ },
+ {
   "id": "guard-deep-markdown-brackets",
   "surface": "reply",
   "text": "{{payload}}literal bracket text",

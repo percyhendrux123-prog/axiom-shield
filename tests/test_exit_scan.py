@@ -50,6 +50,17 @@ class ScanTests(unittest.TestCase):
                 found = [f for v in views(text) for f in self.store.find_canaries(v)]
                 self.assertTrue(any(text[f.start:f.end] == value for f in found))
 
+    def test_decoded_bytes_keep_utf8_and_true_latin1_with_source_span(self):
+        from axiom_shield.exit.decode import views
+        original = b'\x80\xc3\xa9 binary fixture'
+        for mode, encoded in [('base64', base64.b64encode(original).decode()), ('hex', original.hex())]:
+            source = f'Before {encoded} after'
+            decoded = {v.text for v in views(source) if v.name == mode and v.whole and
+                       source[slice(*v.whole)] == encoded}
+            with self.subTest(mode=mode):
+                self.assertIn('\ufffdé binary fixture', decoded)
+                self.assertIn('\x80Ã© binary fixture', decoded)
+
     def test_digit_window_and_literal(self):
         from axiom_shield.exit.decode import views
         digits = FIRST['canary_fact'][-13:-1]

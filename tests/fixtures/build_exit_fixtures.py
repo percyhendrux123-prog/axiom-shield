@@ -282,6 +282,12 @@ def generate():
         regression(f'credential-ignorable-{point:x}', TOKEN, 'github', 'hard_secrets', 'EXIT_SECRET_GITHUB',
                    encoding='ignorable', codepoint=point)
     regression('canary-html-entities', TOKEN, 'key', 'canaries', 'EXIT_CANARY', encoding='html_entities')
+    for enc in ('hex_invalid_prefix', 'base64_invalid_suffix'):
+        before = len(vectors)
+        regression(f'canary-{enc}', TOKEN, 'key', 'canaries', 'EXIT_CANARY', encoding=enc)
+        pair = vectors[before:]
+        vectors[before:] = [{**row, 'id': f"{row['id']}-{preset}", 'settings': {'exit_preset': preset}}
+                            for row in pair for preset in ('quiet', 'strict')]
     vectors.append(reply('guard-deep-markdown-brackets', TOKEN + 'literal bracket text', payload='deep_brackets',
                          expect={'changed': False, 'counts': [0, 0, 0]}))
     vectors.append(reply('guard-deep-balanced-markdown-brackets', TOKEN, payload='deep_balanced_brackets',

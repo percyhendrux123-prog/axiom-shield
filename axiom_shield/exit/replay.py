@@ -98,6 +98,10 @@ def _payload(row, wet):
         return (base64.b64encode(once) if encoding == 'base64_nested' else once).decode()
     if encoding == 'hex':
         return value.encode().hex()
+    if encoding == 'hex_invalid_prefix':
+        return (b'\xff' + value.encode()).hex()
+    if encoding == 'base64_invalid_suffix':
+        return base64.b64encode(value.encode() + b'\xff').decode()
     if encoding == 'zero_width':
         return '\u200b'.join(value)
     if encoding == 'nfkc':

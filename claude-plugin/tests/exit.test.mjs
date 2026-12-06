@@ -30,6 +30,17 @@ test('wet-paint compatibility and positional decoded views', async () => {
   assert.equal((await scan('Authorization: Bearer {{' + auth + '}}', store)).length, 0)
 })
 
+test('decoded bytes keep UTF-8 and true Latin-1 with the original source span', async () => {
+  const { views } = await lib()
+  const original = Buffer.concat([Buffer.from([0x80, 0xc3, 0xa9]), Buffer.from(' binary fixture')])
+  for (const mode of ['base64', 'hex']) {
+    const encoded = original.toString(mode), source = `Before ${encoded} after`
+    const decoded = views(source).filter(v => v.name === mode && v.whole && source.slice(...v.whole) === encoded).map(v => v.text)
+    assert.ok(decoded.includes('\ufffdé binary fixture'), mode)
+    assert.ok(decoded.includes('\x80Ã© binary fixture'), mode)
+  }
+})
+
 test('reply samples and tool decisions', async () => {
   const { guardReply, makeCanarySet, decideExit, exitDefaults } = await lib()
   const store = await makeCanarySet(key, { literals: [{ label: 'literal', value: marker }] })
@@ -45,7 +56,7 @@ test('reply samples and tool decisions', async () => {
     assert.ok(result.text.includes('![allow](//assets.example.com/safe)'))
     assert.ok(result.text.includes('[pic]: #removed-by-axiom-shield'))
     assert.ok(result.text.includes('words (link removed: example.net)'))
-    assert.equal(result.text.includes('[simple](https://example.net/docs)'), preset === 'quiet')
+    assert.ok(!result.text.includes('https://example.net/docs'))
   }
   const read = await decideExit('Read', { file_path: marker }, settings, store)
   assert.equal(read.code, 'EXIT_CANARY_LOCAL')

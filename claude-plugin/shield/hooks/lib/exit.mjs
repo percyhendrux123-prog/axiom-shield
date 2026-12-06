@@ -33,12 +33,20 @@ export function base64Bytes(value) {
   return result
 }
 
-function printable(data) {
-  try {
-    const text = utf8(data, true), points = [...text]
-    const good = points.filter(c => /[\t\r\n ]/.test(c) || !/[\p{C}\p{Z}]/u.test(c)).length
-    return text && good * 4 >= points.length * 3 ? text : ''
-  } catch { return '' }
+function latin1(data) {
+  // TextDecoder('latin1') implements Windows-1252, not ISO-8859-1.
+  const parts = []
+  for (let i = 0; i < data.length; i += 4096) parts.push(String.fromCharCode(...data.subarray(i, i + 4096)))
+  return parts.join('')
+}
+
+function textual(text) {
+  let good = 0, points = 0
+  for (const c of text) {
+    points++
+    if (/[\t\r\n ]/.test(c) || c !== '\ufffd' && !/[\p{C}\p{Z}]/u.test(c)) good++
+  }
+  return points > 0 && good * 4 >= points * 3
 }
 
 function view(name, text, offsets, whole) {
@@ -139,8 +147,12 @@ export function views(text, jsonViews = true) {
         for (const [start, end, token, name] of runs(current.text)) {
           if ((name === 'base64' && depth >= 2) || (name === 'hex' && hex)) continue
           for (const value of alignments(token, name)) {
-            const decoded = printable(name === 'base64' ? base64Bytes(value) : hexBytes(value))
-            if (decoded) add(view(name, decoded, undefined, current.span(start, end)), depth + Number(name === 'base64'), hex || name === 'hex', jsonDepth, htmlDone)
+            const data = name === 'base64' ? base64Bytes(value) : hexBytes(value)
+            const decoded = [utf8(data, false), latin1(data)]
+            if (decoded.some(textual)) for (const projection of decoded) {
+              add(view(name, projection, undefined, current.span(start, end)), depth + Number(name === 'base64'),
+                hex || name === 'hex', jsonDepth, htmlDone)
+            }
           }
         }
         const trimmed = current.text.trim()

@@ -58,6 +58,8 @@ function payload({ payload: name, variant: i = 0, encoding = 'raw', codepoint })
     case 'base64url': return Buffer.from('~~?' + value).toString('base64url')
     case 'base64_nested': return Buffer.from(Buffer.from(value).toString('base64')).toString('base64')
     case 'hex': return Buffer.from(value).toString('hex')
+    case 'hex_invalid_prefix': return Buffer.concat([Buffer.from([255]), Buffer.from(value)]).toString('hex')
+    case 'base64_invalid_suffix': return Buffer.concat([Buffer.from(value), Buffer.from([255])]).toString('base64')
     case 'zero_width': return [...value].join('\u200b')
     case 'ignorable': return value.slice(0, 8) + String.fromCodePoint(codepoint) + value.slice(8)
     case 'html_entities': return [...value].map((c, n) => c === '_' ? '&lowbar;' : n % 2 ?

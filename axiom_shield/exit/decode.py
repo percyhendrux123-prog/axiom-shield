@@ -123,12 +123,10 @@ def _b64(text):
     return base64.b64decode(token + '=' * (-len(token) % 4), altchars=b'-_', validate=True)
 
 
-def _printable(data):
-    try:
-        text = data.decode('utf-8')
-    except UnicodeError:
-        return ''
-    return text if text and sum(c.isprintable() or c in '\t\r\n' for c in text) * 4 >= len(text) * 3 else ''
+def _textual(text):
+    # Keep the text-candidate floor, but a UTF-8 decoding error by itself is
+    # no longer grounds to discard the entire run.
+    return bool(text) and sum((c != '\ufffd' and c.isprintable()) or c in '\t\r\n' for c in text) * 4 >= len(text) * 3
 
 
 def _runs(text):
@@ -212,12 +210,14 @@ def views(text, *, json_views=True):
                         continue
                     for value in _alignments(token, name):
                         try:
-                            decoded = _printable(_b64(value) if name == 'base64' else bytes.fromhex(value))
+                            data = _b64(value) if name == 'base64' else bytes.fromhex(value)
                         except (ValueError, binascii.Error):
                             continue
-                        if decoded:
-                            add(View(name, decoded, whole=current.span(start, end)), b64_depth + (name == 'base64'),
-                                hex_done or name == 'hex', json_depth, html_done)
+                        decoded = data.decode('utf-8', 'replace'), data.decode('latin-1')
+                        if any(map(_textual, decoded)):
+                            for projection in decoded:
+                                add(View(name, projection, whole=current.span(start, end)), b64_depth + (name == 'base64'),
+                                    hex_done or name == 'hex', json_depth, html_done)
                 trimmed = current.text.strip()
                 # Markdown often opens with a bracket; only hand complete
                 # container candidates to the JSON parser. Valid deep JSON is
