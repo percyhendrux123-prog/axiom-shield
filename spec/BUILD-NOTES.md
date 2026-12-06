@@ -13,3 +13,9 @@ The spec is `spec/SPEC.md` (specification only, not dataset input). Build M3 too
 - Never edit `axiom_shield/vendor/standing_policy.py` or `claude-plugin/shield/hooks/lib/vendor/standing-policy.mjs`; import and call them. `VENDOR.md` holds their hashes.
 - Corpora are synthetic and written in this repo; no real sessions, names or addresses. Use example.com/.net/.org and RFC 5737 IPs.
 - Commit after every step; run touched tests per step, the full suite once at the end.
+
+## M2 exit guard (card A840)
+- Spec: `spec/M2-EXIT-SPEC.md` (specification only; section 0 is decided host research, don't redo it). Build on branch `a840-m2-exit` (based on the M1 branch at bb1e270). M3 and M1 code and tests must keep passing.
+- `tests/vectors/wetpaint_compat.json` was generated on the host from caution-wet-paint with a public test key; never edit it. Secret-rule source text: `spec/vendor-src/keyleash-rules.js`.
+- All corpora synthetic: example.com/.net/.org hosts, RFC 5737 IPs, the public test key, fake keys that are obviously fake. Never put a working credential in any file. Build fake secrets by concatenation in test code if a scanner on the host might flag the repo (e.g. `"sk-" + "ant-" + "x"*30`), and say so in a comment.
+- Commit after every step; run touched tests per step, the full suite once at the end.

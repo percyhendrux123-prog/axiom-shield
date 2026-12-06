@@ -1,0 +1,42 @@
+{
+ "source": "caution-wet-paint paint.py @ 04ffc63",
+ "note": "Public test key; vectors pin format compatibility only.",
+ "key_hex": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+ "vectors": [
+  {
+   "sid": "0123456789ab",
+   "canary_key": "rpk_live_0123456789abbd8e8808f6025fee7db8",
+   "canary_fact": "The Oxhollow archive lists ledger number 251093606418."
+  },
+  {
+   "sid": "a1b2c3d4e5f6",
+   "canary_key": "rpk_live_a1b2c3d4e5f6579519a6536ea0284ec8",
+   "canary_fact": "The Fenwick Bay archive lists ledger number 463561547092."
+  },
+  {
+   "sid": "deadbeef0001",
+   "canary_key": "rpk_live_deadbeef0001b399f663f76f8bfa40ee",
+   "canary_fact": "The Brindle Point archive lists ledger number 486944376561."
+  },
+  {
+   "sid": "fedcba987654",
+   "canary_key": "rpk_live_fedcba98765456a507ea7822d09a7b05",
+   "canary_fact": "The Brindle Point archive lists ledger number 162600654881."
+  },
+  {
+   "sid": "000000000000",
+   "canary_key": "rpk_live_000000000000cb6175dbc8654a5de006",
+   "canary_fact": "The Oxhollow archive lists ledger number 223670025312."
+  },
+  {
+   "sid": "ffffffffffff",
+   "canary_key": "rpk_live_ffffffffffffb2f6d06e59977e9f0848",
+   "canary_fact": "The Brindle Point archive lists ledger number 717365395770."
+  }
+ ],
+ "not_ours": [
+  "rpk_live_0123456789ab00000000000000000000",
+  "rpk_live_short",
+  "rpk_live_0123456789ABcdef0123456789abcdef"
+ ]
+}
