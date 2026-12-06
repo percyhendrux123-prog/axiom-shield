@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "axiom-shield"
+version = "0.1.0"
+description = "Owner-reviewed tool definition pinning for AI agents"
+requires-python = ">=3.10"
+authors = [{name = "Deploy Axiom", email = "axiom@deployaxiom.com"}]
+license = {file = "LICENSE"}
+readme = "README.md"
+dependencies = []
+
+[project.scripts]
+axiom-shield = "axiom_shield.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["axiom_shield*"]
+namespaces = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

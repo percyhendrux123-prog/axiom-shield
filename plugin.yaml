@@ -1,0 +1,25 @@
+name: axiom-shield
+version: "0.1.0"
+description: "Pin tool definitions and block unapproved changes."
+author: Deploy Axiom
+license: MIT
+api_version: 1
+provides_hooks: [pre_tool_call, on_session_start]
+
+config_schema:
+  pin_dir:
+    type: str
+    default: ""
+    description: "Override the pin directory unless AXIOM_SHIELD_PIN_DIR is set."
+  scopes:
+    type: list
+    default: [mcp, plugin]
+    description: "Tool classes to pin."
+  core_toolsets:
+    type: list
+    default: []
+    description: "Additional toolsets the owner classifies as Hermes core."
+  readonly_tools:
+    type: list
+    default: [read_file, search_files]
+    description: "Read-only tools allowed to mention the pin directory."

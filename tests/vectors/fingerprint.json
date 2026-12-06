@@ -1,0 +1,20 @@
+[
+  {
+    "id": "nested",
+    "definition": {"name":"sample","description":"","input_schema":{"z":[null,true,false,1.0,0.5,1e-07,1e+21,-0.0,1.25e-05,-0.0001],"10":{"x":"line\nnext\t\"\\"},"2":{},"\ud83d\ude00":{},"\ue000":{}}},
+    "canonical": "{\"description\":\"\",\"input_schema\":{\"10\":{\"x\":\"line\\nnext\\t\\\"\\\\\"},\"2\":{},\"z\":[null,true,false,1,0.5,1e-07,1000000000000000000000,0,1.25e-05,-0.0001],\"\ue000\":{},\"\ud83d\ude00\":{}},\"name\":\"sample\"}",
+    "fingerprint": "sha256:63d87ea3239eb34407f217d436ae4d5cc70c7846db65c32a3b21e26e485632b2"
+  },
+  {
+    "id": "unaltered",
+    "definition": {"name":"sample","description":"  cafe\u0301\u200b\n","input_schema":null},
+    "canonical": "{\"description\":\"  cafe\u0301\u200b\\n\",\"input_schema\":null,\"name\":\"sample\"}",
+    "fingerprint": "sha256:87cea9014fb6893123d3ae2525ef2140d4f3a004b486c11e4c093374f00eb6f9"
+  },
+  {
+    "id": "ordinary",
+    "definition": {"name":"sample","description":"Read a demo value.","input_schema":{"type":"object"}},
+    "canonical": "{\"description\":\"Read a demo value.\",\"input_schema\":{\"type\":\"object\"},\"name\":\"sample\"}",
+    "fingerprint": "sha256:6f240adeb5611bfcd56baa419271a0690e3730bb9c286d5ae65aaf662fac6a5d"
+  }
+]

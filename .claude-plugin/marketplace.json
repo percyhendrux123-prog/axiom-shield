@@ -1,0 +1,12 @@
+{
+  "name": "deploy-axiom-shield",
+  "owner": { "name": "Deploy Axiom" },
+  "metadata": { "description": "Axiom Shield for Claude Code, from Deploy Axiom." },
+  "plugins": [
+    {
+      "name": "axiom-shield",
+      "source": "./claude-plugin/shield",
+      "description": "Pin tool descriptions and hold changes for explicit owner review."
+    }
+  ]
+}

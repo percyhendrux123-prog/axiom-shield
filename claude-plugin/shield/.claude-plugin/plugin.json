@@ -1,0 +1,23 @@
+{
+  "name": "axiom-shield",
+  "displayName": "Deploy Axiom Shield",
+  "version": "0.1.0",
+  "description": "Pin tool descriptions and hold changes for explicit owner review.",
+  "author": {"name": "Deploy Axiom", "email": "axiom@deployaxiom.com"},
+  "homepage": "https://github.com/percyhendrux123-prog/axiom-shield",
+  "repository": "https://github.com/percyhendrux123-prog/axiom-shield",
+  "license": "MIT",
+  "keywords": ["mod", "tool-pinning", "mcp", "security"],
+  "userConfig": {
+    "pin_dir": {
+      "type": "directory",
+      "title": "Pin directory",
+      "description": "Optional directory for the Shield pin and pending files. AXIOM_SHIELD_PIN_DIR takes precedence."
+    },
+    "pin_plugin_tools": {
+      "type": "boolean",
+      "title": "Pin plugin tools in addition to MCP tools",
+      "default": true
+    }
+  }
+}
