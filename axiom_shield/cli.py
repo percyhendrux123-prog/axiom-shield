@@ -9,6 +9,14 @@ from .mcp.client import list_tools
 from .pinning.gate import decide, pending_record
 from .pinning.scan import visible
 from .pinning.store import PendingStore, PinStore, StoreError, resolve_pin_dir, review_record
+from .taint.log import TaintLog
+
+
+def _nonnegative(text):
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("expected a nonnegative integer")
+    return value
 
 
 def _one_line(text):
@@ -79,6 +87,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("list", "pending", "doctor", "review"):
         commands.add_parser(name, allow_abbrev=False)
+    log = commands.add_parser("taint-log", allow_abbrev=False)
+    log.add_argument("--last", type=_nonnegative)
     snapshot = commands.add_parser("snapshot", allow_abbrev=False)
     snapshot.add_argument("--stdio", required=True, help="trusted local server command, parsed without a shell")
     snapshot.add_argument("--server", required=True)
@@ -106,6 +116,8 @@ def main(argv=None):
             _review(pins, pending)
         elif args.command == "snapshot":
             _snapshot(pins, pending, args.stdio, args.server)
+        elif args.command == "taint-log":
+            sys.stdout.writelines(TaintLog(directory).lines(args.last))
         else:
             records = (pins if args.command == "list" else pending).load()["servers"]
             print(f"{len(records)} server record(s).")

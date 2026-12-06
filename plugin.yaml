@@ -1,10 +1,10 @@
 name: axiom-shield
-version: "0.1.0"
-description: "Pin tool definitions and block unapproved changes."
+version: "0.2.0"
+description: "Pin tool definitions and ask before consequential actions after untrusted reads."
 author: Deploy Axiom
 license: MIT
 api_version: 1
-provides_hooks: [pre_tool_call, on_session_start]
+provides_hooks: [pre_tool_call, post_tool_call, pre_llm_call, on_session_start]
 
 config_schema:
   pin_dir:
@@ -23,3 +23,39 @@ config_schema:
     type: list
     default: [read_file, search_files]
     description: "Read-only tools allowed to mention the pin directory."
+  modules:
+    type: list
+    default: [pinning, taint]
+    description: "Shield modules to enable."
+  preset:
+    type: str
+    default: strict
+    description: "Taint policy preset: strict or quiet."
+  taint_scope:
+    type: str
+    default: turn
+    description: "Keep taint for a turn or a session."
+  workspace_roots:
+    type: list
+    default: []
+    description: "Local workspace roots; empty uses session cwd."
+  allowed_hosts:
+    type: list
+    default: []
+    description: "Allowed exact hosts or *.suffix entries."
+  trusted_mcp_servers:
+    type: list
+    default: []
+    description: "MCP servers whose results do not taint by provenance alone."
+  trusted_toolsets:
+    type: list
+    default: []
+    description: "Plugin toolsets whose results do not taint by provenance alone."
+  trusted_agents:
+    type: list
+    default: []
+    description: "Trusted creators, comment authors and parent handoff assignees."
+  extra_sources:
+    type: list
+    default: []
+    description: "Additional taint-source tool name globs."
