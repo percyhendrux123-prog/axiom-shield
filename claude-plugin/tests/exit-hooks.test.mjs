@@ -22,7 +22,7 @@ export function fixture(options = {}) {
         if (files.has(path)) return { kind: 'file', mode: files.get(path).mode, realPath: path }
         throw new Error('fs.stat failed: ENOENT')
       },
-      read: async (path, opts) => opts?.encoding === 'base64' ? files.get(path).value.toString('base64') : files.get(path).value,
+      read: async (path, opts) => opts?.as === 'bytes' ? { base64: files.get(path).value.toString('base64') } : files.get(path).value,
       write: async (path, value, opts) => {
         if (opts && (files.get(path)?.version ?? 0) !== opts.ifVersion) return { isSet: false }
         files.set(path, { value, version: ++version, mode: opts?.mode ?? 0o600 })

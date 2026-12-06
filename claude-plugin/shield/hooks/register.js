@@ -68,9 +68,11 @@ function hookIo($) {
     async readBytes(path) {
       // Do not coerce a lossy text read into cryptographic key bytes.
       if (!(await privateFile(path))) return null
-      const raw = await $.fs.read(path, { encoding: 'base64' })
+      // Mods API: read(path, { as: 'bytes' }) resolves { base64 } (standard, padded).
+      const raw = await $.fs.read(path, { as: 'bytes' })
       if (raw instanceof Uint8Array) return raw
-      if (typeof raw === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(raw)) return base64Bytes(raw)
+      const b64 = typeof raw?.base64 === 'string' ? raw.base64 : null
+      if (b64 !== null && /^[A-Za-z0-9+/]{43}=$/.test(b64)) return base64Bytes(b64)
       throw new Error('The Mods API did not provide a lossless canary key read')
     },
   }
