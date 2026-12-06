@@ -167,7 +167,15 @@ export async function reviewPending(store, io) {
     })) {
       return `Approved ${approved} tool change(s). The stored full diff does not match this review. Use axiom-shield review to see the recomputed evidence.`
     }
-    const question = `${first}\n${body.length <= 3500 ? body : `${body.slice(0, 3500)}\n… See ${singleLine(store.pendingPath)} for full diffs.`}`
+    // Every tool name and warning must be visible before Approve; only diff detail may be cut.
+    const summary = ['Tools in this approval:', ...items.map(([name, tool]) =>
+      `- ${singleLine(name).slice(0, 200)} (${tool.change})${tool.warnings_at_approval.length
+        ? ` warnings: ${[...new Set(tool.warnings_at_approval.map(w => w.code))].join(', ')}` : ''}`)].join('\n')
+    if (body.length > 3500 && summary.length > 3000) {
+      offered -= items.length
+      return `Approved ${approved} tool change(s). This review is too large to show in full here. Use axiom-shield review to see every change.`
+    }
+    const question = `${first}\n${body.length <= 3500 ? body : `${summary}\n${body.slice(0, 3500 - summary.length)}\n… See ${singleLine(store.pendingPath)} for full diffs.`}`
     let answer
     try { answer = await io.ask(question, choices) }
     catch { continue }
