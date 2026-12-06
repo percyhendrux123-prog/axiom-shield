@@ -115,7 +115,7 @@ def _runs(text):
         start = path.start(1)
         for match in re.finditer(r'(?:^|/)([A-Za-z0-9+/_-]{16,}={0,2})', path[1]):
             yield start + match.start(1), start + match.end(1), match[1], 'base64'
-        for match in re.finditer(r'(?:^|/)([A-Za-z0-9+_-]{16,}={0,2})(?=/|$)', path[1]):
+        for match in re.finditer(r'(?:^|/)([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])', path[1]):
             yield start + match.start(1), start + match.end(1), match[1], 'base64'
     yield from ((m.start(), m.end(), m[0], 'hex') for m in HEX.finditer(text) if len(m[0]) % 2 == 0)
 

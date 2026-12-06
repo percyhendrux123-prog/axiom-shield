@@ -81,7 +81,7 @@ function* runs(text) {
   for (const m of text.matchAll(/[A-Za-z0-9+/_-]{16,}={0,2}/g)) yield [m.index, m.index + m[0].length, m[0], 'base64']
   for (const m of text.matchAll(/(?:[a-z]+:)?\/\/[^/\s<>"'?#]+\/([^\s<>"'?#)]+)/gi)) {
     const start = m.index + m[0].length - m[1].length
-    for (const re of [/(?:^|\/)([A-Za-z0-9+/_-]{16,}={0,2})/g, /(?:^|\/)([A-Za-z0-9+_-]{16,}={0,2})(?=\/|$)/g]) {
+    for (const re of [/(?:^|\/)([A-Za-z0-9+/_-]{16,}={0,2})/g, /(?:^|\/)([A-Za-z0-9+_-]{16,}={0,2})(?![A-Za-z0-9+_-])/g]) {
       for (const part of m[1].matchAll(re)) {
         const end = start + part.index + part[0].length
         yield [end - part[1].length, end, part[1], 'base64']

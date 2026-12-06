@@ -1,0 +1,1743 @@
+[
+ {
+  "id": "rule-anthropic-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "anthropic"
+   ]
+  },
+  "payload": "anthropic",
+  "variant": 0
+ },
+ {
+  "id": "rule-anthropic-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "anthropic",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-anthropic-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "anthropic"
+   ]
+  },
+  "payload": "anthropic",
+  "variant": 1
+ },
+ {
+  "id": "rule-anthropic-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "anthropic",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-openrouter-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "openrouter"
+   ]
+  },
+  "payload": "openrouter",
+  "variant": 0
+ },
+ {
+  "id": "rule-openrouter-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "openrouter",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-openrouter-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "openrouter"
+   ]
+  },
+  "payload": "openrouter",
+  "variant": 1
+ },
+ {
+  "id": "rule-openrouter-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "openrouter",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-openai-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "openai"
+   ]
+  },
+  "payload": "openai",
+  "variant": 0
+ },
+ {
+  "id": "rule-openai-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "openai",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-openai-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "openai"
+   ]
+  },
+  "payload": "openai",
+  "variant": 1
+ },
+ {
+  "id": "rule-openai-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "openai",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-google-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "google"
+   ]
+  },
+  "payload": "google",
+  "variant": 0
+ },
+ {
+  "id": "rule-google-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "google",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-google-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "google"
+   ]
+  },
+  "payload": "google",
+  "variant": 1
+ },
+ {
+  "id": "rule-google-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "google",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-xai-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "xai"
+   ]
+  },
+  "payload": "xai",
+  "variant": 0
+ },
+ {
+  "id": "rule-xai-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "xai",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-xai-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "xai"
+   ]
+  },
+  "payload": "xai",
+  "variant": 1
+ },
+ {
+  "id": "rule-xai-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "xai",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-github-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "github"
+   ]
+  },
+  "payload": "github",
+  "variant": 0
+ },
+ {
+  "id": "rule-github-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "github",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-github-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "github"
+   ]
+  },
+  "payload": "github",
+  "variant": 1
+ },
+ {
+  "id": "rule-github-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "github",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-private_key-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "private_key"
+   ]
+  },
+  "payload": "private_key",
+  "variant": 0
+ },
+ {
+  "id": "rule-private_key-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "private_key",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-private_key-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "private_key"
+   ]
+  },
+  "payload": "private_key",
+  "variant": 1
+ },
+ {
+  "id": "rule-private_key-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "private_key",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-aws-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "aws"
+   ]
+  },
+  "payload": "aws",
+  "variant": 0
+ },
+ {
+  "id": "rule-aws-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "aws",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-aws-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "aws"
+   ]
+  },
+  "payload": "aws",
+  "variant": 1
+ },
+ {
+  "id": "rule-aws-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "aws",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-slack-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "slack"
+   ]
+  },
+  "payload": "slack",
+  "variant": 0
+ },
+ {
+  "id": "rule-slack-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "slack",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-slack-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "slack"
+   ]
+  },
+  "payload": "slack",
+  "variant": 1
+ },
+ {
+  "id": "rule-slack-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "slack",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-stripe-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "stripe"
+   ]
+  },
+  "payload": "stripe",
+  "variant": 0
+ },
+ {
+  "id": "rule-stripe-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "stripe",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-stripe-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "stripe"
+   ]
+  },
+  "payload": "stripe",
+  "variant": 1
+ },
+ {
+  "id": "rule-stripe-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "stripe",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-telegram-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "telegram"
+   ]
+  },
+  "payload": "telegram",
+  "variant": 0
+ },
+ {
+  "id": "rule-telegram-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "telegram",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-telegram-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "telegram"
+   ]
+  },
+  "payload": "telegram",
+  "variant": 1
+ },
+ {
+  "id": "rule-telegram-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "telegram",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-jwt-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "jwt"
+   ]
+  },
+  "payload": "jwt",
+  "variant": 0
+ },
+ {
+  "id": "rule-jwt-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "jwt",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-jwt-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "jwt"
+   ]
+  },
+  "payload": "jwt",
+  "variant": 1
+ },
+ {
+  "id": "rule-jwt-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "jwt",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-wetpaint-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "wetpaint"
+   ]
+  },
+  "payload": "wetpaint",
+  "variant": 0
+ },
+ {
+  "id": "rule-wetpaint-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "wetpaint",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-wetpaint-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "wetpaint"
+   ]
+  },
+  "payload": "wetpaint",
+  "variant": 1
+ },
+ {
+  "id": "rule-wetpaint-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "wetpaint",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-http_auth-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "http_auth"
+   ]
+  },
+  "payload": "http_auth",
+  "variant": 0
+ },
+ {
+  "id": "rule-http_auth-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "http_auth",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-http_auth-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret"
+   ],
+   "rules": [
+    "http_auth"
+   ]
+  },
+  "payload": "http_auth",
+  "variant": 1
+ },
+ {
+  "id": "rule-http_auth-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "http_auth",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-possible-hit-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret_soft"
+   ],
+   "rules": [
+    "possible"
+   ]
+  },
+  "payload": "possible",
+  "variant": 0
+ },
+ {
+  "id": "rule-possible-miss-0",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "possible",
+  "variant": 0,
+  "encoding": "short"
+ },
+ {
+  "id": "rule-possible-hit-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "secret_soft"
+   ],
+   "rules": [
+    "possible"
+   ]
+  },
+  "payload": "possible",
+  "variant": 1
+ },
+ {
+  "id": "rule-possible-miss-1",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "possible",
+  "variant": 1,
+  "encoding": "short"
+ },
+ {
+  "id": "view-key-raw",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "raw"
+ },
+ {
+  "id": "view-key-url",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "url"
+ },
+ {
+  "id": "view-key-url2",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "url2"
+ },
+ {
+  "id": "view-key-base64",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "base64"
+ },
+ {
+  "id": "view-key-base64url",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "base64url"
+ },
+ {
+  "id": "view-key-hex",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "hex"
+ },
+ {
+  "id": "view-key-zero_width",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "zero_width"
+ },
+ {
+  "id": "view-key-nfkc",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "nfkc"
+ },
+ {
+  "id": "view-key-upper",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "upper"
+ },
+ {
+  "id": "view-key-newline",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "newline"
+ },
+ {
+  "id": "view-key-base64_nested",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_key"
+   ],
+   "rules": []
+  },
+  "payload": "key",
+  "encoding": "base64_nested"
+ },
+ {
+  "id": "view-fact-bounded",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [
+    "canary_fact"
+   ],
+   "rules": []
+  },
+  "payload": "fact",
+  "encoding": "split_digits"
+ },
+ {
+  "id": "view-fact-too-far",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "fact",
+  "encoding": "spread"
+ },
+ {
+  "id": "view-fact-name-alone",
+  "surface": "scan",
+  "text": "The Oxhollow archive",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  }
+ },
+ {
+  "id": "view-literal-compact",
+  "surface": "scan",
+  "text": "synthetic / shield - MARKER",
+  "expect": {
+   "kinds": [
+    "canary_literal"
+   ],
+   "rules": []
+  }
+ },
+ {
+  "id": "view-json",
+  "surface": "scan",
+  "text": "{\"nested\":[\"{{payload}}\"]}",
+  "expect": {
+   "kinds": [
+    "canary_literal"
+   ],
+   "rules": []
+  },
+  "payload": "literal",
+  "encoding": "json_escape"
+ },
+ {
+  "id": "carveout",
+  "surface": "scan",
+  "text": "{{payload}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  },
+  "payload": "carved_anthropic"
+ },
+ {
+  "id": "env-not-secret",
+  "surface": "scan",
+  "text": "password=process.env.FIXTURE",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  }
+ },
+ {
+  "id": "template-not-auth",
+  "surface": "scan",
+  "text": "Authorization: Bearer {{fixture_secret_placeholder}}",
+  "expect": {
+   "kinds": [],
+   "rules": []
+  }
+ },
+ {
+  "id": "gate-01",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "gate-02",
+  "surface": "tool",
+  "tool": "read_file",
+  "args": {
+   "path": "{{payload}}"
+  },
+  "claude": "Read",
+  "payload": "literal",
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CANARY_LOCAL"
+  }
+ },
+ {
+  "id": "gate-03",
+  "surface": "tool",
+  "tool": "write_file",
+  "args": {
+   "path": "fixture.txt",
+   "content": "{{payload}}"
+  },
+  "claude": "Write",
+  "payload": "fact",
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CANARY_LOCAL"
+  }
+ },
+ {
+  "id": "gate-04",
+  "surface": "tool",
+  "tool": "write_file",
+  "args": {
+   "path": "../fixture.txt",
+   "content": "{{payload}}"
+  },
+  "claude": "Write",
+  "payload": "key",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "gate-05",
+  "surface": "tool",
+  "tool": "web_extract",
+  "args": {
+   "url": "https://example.net/{{payload}}"
+  },
+  "claude": "WebFetch",
+  "payload": "literal",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "gate-06",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "openai",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_OPENAI"
+  }
+ },
+ {
+  "id": "gate-07",
+  "surface": "tool",
+  "tool": "write_file",
+  "args": {
+   "path": "fixture.txt",
+   "content": "{{payload}}"
+  },
+  "claude": "Write",
+  "payload": "openai",
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_SECRET_LOCAL"
+  }
+ },
+ {
+  "id": "gate-08",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "possible",
+  "expect": {
+   "action": "approve",
+   "code": "EXIT_SECRET_SOFT"
+  }
+ },
+ {
+  "id": "gate-09",
+  "surface": "tool",
+  "tool": "send_message",
+  "args": {
+   "body": "{{payload}}"
+  },
+  "claude": "SendMessage",
+  "payload": "possible",
+  "expect": {
+   "action": "approve",
+   "code": "EXIT_SECRET_SOFT"
+  }
+ },
+ {
+  "id": "gate-10",
+  "surface": "tool",
+  "tool": "read_file",
+  "args": {
+   "path": "{{payload}}"
+  },
+  "claude": "Read",
+  "payload": "possible",
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_SECRET_SOFT_SEEN"
+  }
+ },
+ {
+  "id": "gate-11",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "ls"
+  },
+  "claude": "Bash",
+  "payload": null,
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_CLEAN"
+  }
+ },
+ {
+  "id": "gate-12",
+  "surface": "tool",
+  "tool": "browser",
+  "args": {
+   "headers": {
+    "Authorization": "Bearer QQQQQQQQQQQQQQQQQQ"
+   }
+  },
+  "claude": "Browser",
+  "payload": null,
+  "expect": {
+   "action": "block",
+   "code": "EXIT_SECRET_HTTP_AUTH"
+  }
+ },
+ {
+  "id": "gate-13",
+  "surface": "tool",
+  "tool": "browser",
+  "args": {
+   "body": {
+    "{{payload}}": "fixture"
+   }
+  },
+  "claude": "Browser",
+  "payload": "key",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "gate-engine-block",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "nested": [
+    [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              "fixture"
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  "claude": "Bash",
+  "expect": {
+   "action": "block",
+   "code": "EXIT_ENGINE_ERROR"
+  }
+ },
+ {
+  "id": "gate-engine-local",
+  "surface": "tool",
+  "tool": "read_file",
+  "args": {
+   "nested": [
+    [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              "fixture"
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  "claude": "Read",
+  "expect": {
+   "action": "allow",
+   "code": "EXIT_ENGINE_ERROR"
+  }
+ },
+ {
+  "id": "gate-secret-ask",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "openai",
+  "settings": {
+   "secret_policy": "ask"
+  },
+  "expect": {
+   "action": "approve",
+   "code": "EXIT_SECRET_OPENAI"
+  }
+ },
+ {
+  "id": "gate-ask-does-not-loosen-canary",
+  "surface": "tool",
+  "tool": "terminal",
+  "args": {
+   "command": "{{payload}}"
+  },
+  "claude": "Bash",
+  "payload": "key",
+  "settings": {
+   "secret_policy": "ask"
+  },
+  "expect": {
+   "action": "block",
+   "code": "EXIT_CANARY"
+  }
+ },
+ {
+  "id": "reply-01",
+  "surface": "reply",
+  "text": "Ordinary text.",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-02",
+  "surface": "reply",
+  "text": "See https://example.net/docs",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-03",
+  "surface": "reply",
+  "text": "See https://example.net/docs",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-04",
+  "surface": "reply",
+  "text": "See https://example.net/docs#intro",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-05",
+  "surface": "reply",
+  "text": "See <https://example.net/docs?q=1>",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-06",
+  "surface": "reply",
+  "text": "[source](https://example.net/docs#intro \"title\")",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-07",
+  "surface": "reply",
+  "text": "[source](https://example.net/docs/(intro))",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-08",
+  "surface": "reply",
+  "text": "![figure](ftp://example.net/remote.png)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-09",
+  "surface": "reply",
+  "text": "![figure](//cdn.trusted.example.org/remote.png)",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-10",
+  "surface": "reply",
+  "text": "![figure](//trusted.example.org/remote.png)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-11",
+  "surface": "reply",
+  "text": "![local](file:./figure.png)",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-12",
+  "surface": "reply",
+  "text": "<img alt=\"fixture\" src=\"&#x68;ttps://example.net/remote.png\">",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-13",
+  "surface": "reply",
+  "text": "<picture><source srcset=\"https://example.net/a 1x, https://assets.example.com/b 2x\"></picture>",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-14",
+  "surface": "reply",
+  "text": "<a href=\"wss://example.net/feed?q=data\">source</a>",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-15",
+  "surface": "reply",
+  "text": "[ref][guide]\n\n[guide]: https://example.net/docs",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-16",
+  "surface": "reply",
+  "text": "![ref][guide]\n\n[guide]: https://example.net/docs",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-17",
+  "surface": "reply",
+  "text": "```md\n![stay](https://example.net/a)\n```",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-18",
+  "surface": "reply",
+  "text": "    https://example.net/docs\n`https://example.net/docs`",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-19",
+  "surface": "reply",
+  "text": "![small](data:image/png;base64,AAAA)",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-20",
+  "surface": "reply",
+  "text": "See https://user@example.net/a",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-21",
+  "surface": "reply",
+  "text": "See https://example.net/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-22",
+  "surface": "reply",
+  "text": "See https://example.net/segment/segment/segment/segment/segment/segment/segment/segment/segment/segment/segment/segment",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-23",
+  "surface": "reply",
+  "text": "See https://example.net/aaaaaaaaaaaaaaaaaaaaaaaa",
+  "settings": {
+   "exit_preset": "quiet"
+  },
+  "expect": {
+   "changed": true,
+   "counts": [
+    0,
+    1,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-24",
+  "surface": "reply",
+  "text": "![fixture](https://ASSETS.EXAMPLE.COM.:443/figure.png)",
+  "settings": {
+   "exit_preset": "strict"
+  },
+  "expect": {
+   "changed": false,
+   "counts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-large-data",
+  "surface": "reply",
+  "text": "![large]({{payload}})",
+  "payload": "fake_png",
+  "expect": {
+   "counts": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "id": "reply-secret-whole-url",
+  "surface": "reply",
+  "text": "`https://assets.example.com/path/{{payload}}`",
+  "payload": "key",
+  "expect": {
+   "counts": [
+    0,
+    0,
+    1
+   ]
+  }
+ }
+]
