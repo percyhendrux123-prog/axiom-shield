@@ -146,7 +146,7 @@ async function shellFetch(args, ctx) {
 }
 
 export async function sourceKind(tool, args, ctx) {
-  if (['WebFetch', 'WebSearch'].includes(tool)) return 'web'
+  if (['WebFetch', 'WebSearch', 'drive_preview', 'desktop_preview'].includes(tool)) return 'web'
   if (['Read', 'Grep', 'Glob', 'NotebookRead'].includes(tool) &&
       !(await insideWorkspace(args.file_path ?? args.notebook_path ?? args.path ?? (['Grep', 'Glob'].includes(tool) ? ctx.cwd : null), ctx))) return 'file_outside'
   if (shell.has(tool) && await shellFetch(args, ctx)) return 'shell_fetch'

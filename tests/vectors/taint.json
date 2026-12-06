@@ -1988,6 +1988,50 @@
     }
   },
   {
+    "name": "drive_preview",
+    "hermes": {
+      "tool": "drive_preview",
+      "args": {}
+    },
+    "claude": {
+      "tool": "drive_preview",
+      "args": {}
+    },
+    "tainted": false,
+    "expect": {
+      "source": "web",
+      "categories": [
+        "unknown"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
+    "name": "desktop_preview",
+    "hermes": {
+      "tool": "desktop_preview",
+      "args": {}
+    },
+    "claude": {
+      "tool": "desktop_preview",
+      "args": {}
+    },
+    "tainted": false,
+    "expect": {
+      "source": "web",
+      "categories": [
+        "unknown"
+      ],
+      "hosts": [],
+      "new_hosts": [],
+      "code": "CLEAN",
+      "action": "allow"
+    }
+  },
+  {
     "name": "source-host-is-not-known",
     "hermes": {
       "tool": "web_extract",

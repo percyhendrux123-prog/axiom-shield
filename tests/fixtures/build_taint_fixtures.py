@@ -185,6 +185,8 @@ def vectors():
         yield vector('write-' + path, call('write_file', path=path), call('Write', file_path=path), cats=('write',),
                      code='TAINTED_WRITE' if source else 'TAINTED_OK')
     yield vector('search', call('web_search', query='https://example.com'), call('WebSearch', query='https://example.com'), source='web')
+    for tool in ('drive_preview', 'desktop_preview'):
+        yield vector(tool, call(tool), call(tool), source='web', cats=('unknown',), code='CLEAN', tainted=False)
     url = 'https://example.net/fixture/second'
     yield vector('source-host-is-not-known', call('web_extract', url=url), call('WebFetch', url=url),
                  source='web', hosts=['example.net'], new=['example.net'], code='TAINTED_NEW_HOST')

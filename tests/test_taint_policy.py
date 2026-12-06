@@ -10,6 +10,7 @@ from axiom_shield.taint import gate
 from axiom_shield.taint.hosts import hosts_of, normalize_host
 from axiom_shield.taint.sources import SourceContext, is_source, trusted_kanban
 from axiom_shield.taint.state import TaintState
+from axiom_shield.vendor.standing_policy import classify
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,6 +83,15 @@ class PolicyTests(unittest.TestCase):
         for tool in ('memory', 'skill_view', 'skills_list', 'todo_list', 'clarify', 'write_file', 'patch'):
             self.assertIsNone(self.source(tool))
         self.assertEqual(self.source('fixture_read'), 'extra')
+
+    def test_hermes_core_read_inventory_requires_review(self):
+        fixtures = json.loads((ROOT / 'tests/fixtures/hermes_core_reads.json').read_text())
+        # Only this explicitly reviewed inventory can pass as read-only and local.
+        local = {'skill_view', 'skills_list', 'hermes_tool_search', 'tool_describe'}
+        for row in fixtures:
+            tool, args = row['tool'], row.get('args', {})
+            with self.subTest(tool=tool):
+                self.assertTrue(self.source(tool, args) or (tool in local and classify(tool, args) == {'read'}))
 
     def test_kanban_refinement_validates_every_author(self):
         data = dict(created_by='owner', comments=[dict(author='agent')], parents=[dict(assignee='owner')])

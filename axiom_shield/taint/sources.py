@@ -11,7 +11,7 @@ from ..pinning.store import _unique_object
 from ..vendor.standing_policy import inside
 from .hosts import SEPARATOR, SHELL_TOOLS, command_text, shell_words
 
-_WEB = {"web_search", "web_extract", "x_search", "computer_use"}
+_WEB = {"web_search", "web_extract", "x_search", "computer_use", "drive_preview", "desktop_preview"}
 _CURATED = {"memory", "skill_view", "skills_list", "todo_list", "clarify", "write_file", "patch"}
 _MESSAGE = ("*email*", "*gmail*", "*imessage*", "*inbox*", "*_messages*", "*front_desk*")
 _KANBAN = {"kanban_show", "kanban_list", "kanban_attachments"}

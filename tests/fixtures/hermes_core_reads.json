@@ -1,0 +1,17 @@
+[
+  {"tool": "drive_preview"},
+  {"tool": "desktop_preview"},
+  {"tool": "web_search"},
+  {"tool": "web_extract"},
+  {"tool": "browser_exec"},
+  {"tool": "vision_analyze", "args": {"image_url": "https://example.com/fixture.png"}},
+  {"tool": "read_file", "args": {"path": "../fixture.txt"}},
+  {"tool": "search_files", "args": {"path": "../fixtures"}},
+  {"tool": "session_search"},
+  {"tool": "kanban_show"},
+  {"tool": "kanban_attachments"},
+  {"tool": "skill_view"},
+  {"tool": "skills_list"},
+  {"tool": "hermes_tool_search"},
+  {"tool": "tool_describe"}
+]
