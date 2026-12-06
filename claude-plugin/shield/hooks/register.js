@@ -36,6 +36,46 @@ function filesystem({ exists, read, stat, write, rename, remove }) {
   }
 }
 
+// Enforce pins for one offer or call; module state arrives as an argument.
+async function enforceHook({ gate, hidden, queue, location }, offer, $, e, next) {
+  const io = {
+    ...filesystem({
+      exists: path => $.fs.exists(path), read: path => $.fs.read(path),
+      stat: path => $.fs.stat(path, { resolve: true }),
+      write: (path, data, init) => $.fs.write(path, data, init),
+      rename: (from, to) => $.fs.rename(from, to), remove: (path, init) => $.fs.remove(path, init),
+    }),
+    home: () => $.env.get('HOME'), envDir: () => $.env.get('AXIOM_SHIELD_PIN_DIR'),
+    cwd: () => $.session.cwd(), tools: () => $.tool.list(),
+  }
+  function refuse(message) {
+    if (!offer) return { deny: message }
+    if (e.for === 'list') {
+      hidden.add(e.tool)
+      return { isOffered: false, breakPromptCache: true }
+    }
+    return { isOffered: false }
+  }
+  try {
+    if (offer && e.provider?.plugin === 'engine' && e.provider?.tier === 'core') return next(e)
+    const paths = await location(io)
+    if (!offer && protects(e, paths.spellings)) return refuse(PROTECTED)
+    const definition = await gate.inspect(e.tool, offer ? e.provider : undefined, io)
+    if (!offer && definition?.kind === 'mcp' && protects(e, paths.spellings, true)) return refuse(PROTECTED)
+    if (definition) {
+      const store = makeStore(io, paths.directory)
+      const result = await decide(definition, await store.pins())
+      if (result.pending_entry) await queue(() => store.record(result.pending_entry))
+      if (result.action === 'block') return refuse(result.message)
+    }
+  } catch (error) {
+    return refuse(error instanceof StoreError ? error.message : ENGINE_ERROR)
+  }
+  const result = await next(e)
+  if (offer && e.for === 'list' && result?.isOffered && hidden.delete(e.tool)) return { ...result, breakPromptCache: true }
+  return result
+}
+
 export function register(on, options = {}) {
   const configError = (options.pin_dir !== undefined && typeof options.pin_dir !== 'string') ||
     (options.pin_plugin_tools !== undefined && typeof options.pin_plugin_tools !== 'boolean')
@@ -66,46 +106,9 @@ export function register(on, options = {}) {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  const enforce = offer => async ($, e, next) => {
-    const io = {
-      ...filesystem({
-        exists: path => $.fs.exists(path), read: path => $.fs.read(path),
-        stat: path => $.fs.stat(path, { resolve: true }),
-        write: (path, data, init) => $.fs.write(path, data, init),
-        rename: (from, to) => $.fs.rename(from, to), remove: (path, init) => $.fs.remove(path, init),
-      }),
-      home: () => $.env.get('HOME'), envDir: () => $.env.get('AXIOM_SHIELD_PIN_DIR'),
-      cwd: () => $.session.cwd(), tools: () => $.tool.list(),
-    }
-    function refuse(message) {
-      if (!offer) return { deny: message }
-      if (e.for === 'list') {
-        hidden.add(e.tool)
-        return { isOffered: false, breakPromptCache: true }
-      }
-      return { isOffered: false }
-    }
-    try {
-      if (offer && e.provider?.plugin === 'engine' && e.provider?.tier === 'core') return next(e)
-      const paths = await location(io)
-      if (!offer && protects(e, paths.spellings)) return refuse(PROTECTED)
-      const definition = await gate.inspect(e.tool, offer ? e.provider : undefined, io)
-      if (!offer && definition?.kind === 'mcp' && protects(e, paths.spellings, true)) return refuse(PROTECTED)
-      if (definition) {
-        const store = makeStore(io, paths.directory)
-        const result = await decide(definition, await store.pins())
-        if (result.pending_entry) await queue(() => store.record(result.pending_entry))
-        if (result.action === 'block') return refuse(result.message)
-      }
-    } catch (error) {
-      return refuse(error instanceof StoreError ? error.message : ENGINE_ERROR)
-    }
-    const result = await next(e)
-    if (offer && e.for === 'list' && result?.isOffered && hidden.delete(e.tool)) return { ...result, breakPromptCache: true }
-    return result
-  }
-  on('tool.offer', enforce(true)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
-  on('tool.call', enforce(false)).catch(($, e, next) => next.called ? next(e) : { deny: ENGINE_ERROR })
+  const state = { gate, hidden, queue, location }
+  on('tool.offer', async ($, e, next) => enforceHook(state, true, $, e, next)).catch(($, e, next) => next.called ? next(e) : { isOffered: false, breakPromptCache: true })
+  on('tool.call', async ($, e, next) => enforceHook(state, false, $, e, next)).catch(($, e, next) => next.called ? next(e) : { deny: ENGINE_ERROR })
 
   on('command.run', { command: 'shield' }, async ($, e) => {
     const display = text => ({ text, isTextDisplayOnly: true })

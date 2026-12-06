@@ -17,6 +17,7 @@
     "pin_plugin_tools": {
       "type": "boolean",
       "title": "Pin plugin tools in addition to MCP tools",
+      "description": "Also pin tools that come from plugins, not only MCP servers. On by default.",
       "default": true
     }
   }
