@@ -158,7 +158,11 @@ async function check(event) {
   if (taint.action !== 'allow') return 'Axiom Shield: untrusted input or an uncertain policy decision requires owner review outside Grok.'
   // Reserve before a source can dispatch: failed fetches may over-taint, but a
   // missing, late or crashed PostToolUse can never silently clear this session.
-  if (prior === null && await sourceKind(tool, args, ctx)) {
+  const resolveShellFile = async path => {
+    const real = await maybe(realpath, path)
+    return real && (await maybe(lstat, real))?.isFile() ? real : null
+  }
+  if (prior === null && await sourceKind(tool, args, ctx, { resolveShellFile })) {
     await privateDir(state)
     try {
       const fd = await open(marker, F.O_WRONLY | F.O_CREAT | F.O_EXCL | F.O_NOFOLLOW, 0o600)

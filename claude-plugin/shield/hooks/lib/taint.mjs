@@ -138,9 +138,9 @@ async function insideResolvedWorkspace(real, ctx) {
   return false
 }
 
-async function insideWorkspace(path, ctx) {
+async function insideWorkspace(path, ctx, resolvePath = ctx.realPath) {
   const effective = absolute(path, ctx)
-  return insideResolvedWorkspace(effective && await ctx.realPath(effective), ctx)
+  return insideResolvedWorkspace(effective && await resolvePath(effective), ctx)
 }
 
 const configSegments = new Set(['agents.md', 'claude.md', '.hermes.md', '.claude', '.hermes', '.zshrc', '.bashrc', '.profile'])
@@ -160,18 +160,26 @@ async function writeTarget(path, ctx) {
   return { real, config: agentConfigPath(real, home) }
 }
 
-async function shellFetch(args, ctx) {
+const literalShellWord = String.raw`(?:[\w./+-]+|'[\w./+ -]+'|"[\w./+ -]+")`
+const literalShell = new RegExp(`^[ \\t]*${literalShellWord}(?:[ \\t]+${literalShellWord})*[ \\t]*$`)
+
+async function shellFetch(args, ctx, resolveShellFile) {
   const text = commandText(args)
   if (network.test(text)) return true
-  const isReader = word => readers.has(basename(word)) || basename(word) === 'sed'
-  if (!wordsOf(text.replace(/[<>]/g, ' ')).some(isReader)) return false
+  const literal = !/[\r\n]/.test(text) && literalShell.test(text)
+  const [program, ...argv] = literal ? wordsOf(text) : []
+  // A literal echo argument is data, not the name of another command.
+  if (program === 'echo' || (program === 'pwd' && !argv.length)) return false
+  const isReader = name => readers.has(name) || name === 'sed'
+  const name = program && basename(program)
+  if (!isReader(name)) {
+    // Only Grok needs positive provenance for *every* shell call. Keep the
+    // Claude heuristic for wrappers and shell syntax it cannot parse.
+    return Boolean(resolveShellFile) || wordsOf(text.replace(/[<>]/g, ' ')).some(word => isReader(basename(word)))
+  }
   // Only a single literal reader has a provable cwd and argv. In particular,
   // don't treat cd, redirection, pipes, expansion, or stdin as local files.
-  const word = String.raw`(?:[\w./+-]+|'[\w./+ -]+'|"[\w./+ -]+")`
-  if (!(new RegExp(`^[ \\t]*${word}(?:[ \\t]+${word})*[ \\t]*$`)).test(text) || /[\r\n]/.test(text)) return true
-  const [program, ...argv] = wordsOf(text)
-  if (!isReader(program)) return true
-  const name = basename(program)
+  if (resolveShellFile && (program !== name || name === 'less')) return true
   if (name === 'sed') {
     if (argv.shift() !== '-n' || !/^\d*p$/.test(argv.shift() ?? '')) return true
   } else if (name === 'grep') {
@@ -183,19 +191,27 @@ async function shellFetch(args, ctx) {
       if (!/^\d+$/.test(argv.shift() ?? '')) return true
     }
   }
-  if (argv[0] === '--') argv.shift()
+  if (argv[0] === '--') {
+    // After a script or pattern, -- is not always parsed as an option.
+    if (resolveShellFile && (name === 'sed' || name === 'grep')) return true
+    argv.shift()
+  }
   if (!argv.length || argv.some(path => path.startsWith('-')) || !ctx.cwd?.startsWith('/')) return true
   try {
-    for (const path of argv) if (!(await insideWorkspace(path, ctx))) return true
+    for (const path of argv) {
+      // Some implementations parse +N as a count, not a file operand.
+      if (resolveShellFile && (name === 'head' || name === 'tail') && path.startsWith('+')) return true
+      if (!(await insideWorkspace(path, ctx, resolveShellFile))) return true
+    }
     return false
   } catch { return true }
 }
 
-export async function sourceKind(tool, args, ctx) {
+export async function sourceKind(tool, args, ctx, { resolveShellFile } = {}) {
   if (['WebFetch', 'WebSearch', 'drive_preview', 'desktop_preview'].includes(tool)) return 'web'
   if (['Read', 'Grep', 'Glob', 'NotebookRead'].includes(tool) &&
       !(await insideWorkspace(args.file_path ?? args.notebook_path ?? args.path ?? (['Grep', 'Glob'].includes(tool) ? ctx.cwd : null), ctx))) return 'file_outside'
-  if (shell.has(tool) && await shellFetch(args, ctx)) return 'shell_fetch'
+  if (shell.has(tool) && await shellFetch(args, ctx, resolveShellFile)) return 'shell_fetch'
   if (kanban.has(tool) || ['Agent', 'Task', 'Workflow', 'TaskGet', 'ListAgents'].includes(tool)) return 'agent_text'
   const mcp = /^mcp__(.+?)__(.*)$/.exec(tool)
   const server = ctx.provider?.plugin?.startsWith('mcp:') ? ctx.provider.plugin.slice(4) : (mcp?.[1] ?? args.server)

@@ -19,6 +19,8 @@ Contact: axiom@deployaxiom.com.
 
 **On Grok:** Requires Node 22+. M1 reserves taint before supported source tools dispatch; false positives can persist for the whole session. M2 can veto arguments, not redact replies or hold the stream. No definition pinning or argument-bound review. Owner-supplied `AXIOM_SHIELD_CANARY_DIR` can point to an existing private store; otherwise the hook reads its own plugin data. Only installed, trusted hooks and supported tool shapes are covered. It is not a sandbox.
 
+Shell calls on Grok reserve taint unless Shield recognizes a simple non-reader (`pwd` or literal `echo`) or can resolve every operand of a supported literal reader to a regular workspace file. This assumes owner-trusted shell startup and commands, and checks paths before dispatch; it does not pin open files or sandbox commands.
+
 `tool.check` / `tool.call` → `PreToolUse` for M1 taint and M2 outbound arguments; `session.start` / `turn.start` → no reset (durable session marker); no `tool.describe`, `tool.offer`, `turn.step`, or owner-bound `command.run` equivalent.
 
 Use `grok inspect --json` with the plugin root to verify discovery and trust before relying on this port.

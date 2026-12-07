@@ -92,6 +92,15 @@ test('mod observes the web result, asks a person for Bash, and logs audit and ou
   assert.equal(await f.check(bash, unchanged), unchanged)
 })
 
+test('Claude echo cat leaves the next permission check unchanged', async () => {
+  const f = fixture()
+  const echo = { ...bash, input: { command: 'echo cat' }, toolCallId: 'echo' }
+  assert.equal((await f.check(echo)).decision, 'allow')
+  assert.deepEqual(await f.call(echo, { text: 'cat' }), { text: 'cat' })
+  const pwd = { ...bash, input: { command: 'pwd' }, toolCallId: 'pwd' }
+  assert.equal((await f.check(pwd)).decision, 'allow')
+})
+
 test('scope session, isolation, and a source in flight before a parallel check', async () => {
   const f = fixture({ taint_scope: 'session' })
   let started, release

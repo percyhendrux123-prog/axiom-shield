@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -73,6 +73,38 @@ test('shell reads taint on outside or uncertain provenance but not a proved work
   }
   invoke('bash', { command: 'cat inside.txt' }, 0, { cwd: undefined, sessionId: 'unknown-cwd' })
   assert.match(invoke('bash', send, 2, { sessionId: 'unknown-cwd' }), /untrusted/)
+})
+
+test('unproved shell reads mark the session before dispatch', t => {
+  const { invoke, data, work } = setup(t)
+  writeFileSync(join(work, '..', 'outside.txt'), 'fixture')
+  invoke('bash', { command: 'wc -c ../outside.txt' }, 0)
+  const dir = join(data, 'grok-taint')
+  const [marker, ...others] = readdirSync(dir)
+  assert.ok(marker, 'an unproved reader must reserve a taint marker')
+  assert.deepEqual(others, [])
+  assert.equal(readFileSync(join(dir, marker), 'utf8'), '1')
+  assert.match(invoke('bash', { command: 'pwd' }, 2), /untrusted/)
+})
+
+test('Grok does not treat a literal echo argument as a reader', t => {
+  const { invoke, data } = setup(t)
+  invoke('bash', { command: 'echo cat' }, 0)
+  assert.deepEqual(readdirSync(join(data, 'grok-taint')), [])
+  invoke('bash', { command: 'pwd' }, 0)
+})
+
+test('Grok shell proof is limited to literal commands and regular workspace files', t => {
+  const { invoke, work } = setup(t)
+  mkdirSync(join(work, 'directory'))
+  writeFileSync(join(work, 'local.txt'), 'fixture')
+  invoke('bash', { command: 'head -n 1 local.txt' }, 0)
+  invoke('bash', { command: 'pwd' }, 0)
+  for (const [i, command] of ['cat directory', './cat local.txt', 'echo cat && wc -c local.txt'].entries()) {
+    const sessionId = `unproved-${i}`
+    invoke('bash', { command }, 0, { sessionId })
+    assert.match(invoke('bash', { command: 'pwd' }, 2, { sessionId }), /untrusted/, command)
+  }
 })
 
 test('unrecognized or truncated envelopes deny', t => {
