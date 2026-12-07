@@ -163,15 +163,32 @@ async function writeTarget(path, ctx) {
 async function shellFetch(args, ctx) {
   const text = commandText(args)
   if (network.test(text)) return true
-  const words = wordsOf(text)
-  let reader = false
-  for (const [i, word] of words.entries()) {
-    if (separators.test(word)) reader = false
-    else if (readers.has(basename(word))) reader = true
-    else if (basename(word) === 'sed') reader = words[i + 1] === '-n'
-    else if (reader && /^[~\/]/.test(word) && !(await insideWorkspace(word, ctx))) return true
+  const isReader = word => readers.has(basename(word)) || basename(word) === 'sed'
+  if (!wordsOf(text.replace(/[<>]/g, ' ')).some(isReader)) return false
+  // Only a single literal reader has a provable cwd and argv. In particular,
+  // don't treat cd, redirection, pipes, expansion, or stdin as local files.
+  const word = String.raw`(?:[\w./+-]+|'[\w./+ -]+'|"[\w./+ -]+")`
+  if (!(new RegExp(`^[ \\t]*${word}(?:[ \\t]+${word})*[ \\t]*$`)).test(text) || /[\r\n]/.test(text)) return true
+  const [program, ...argv] = wordsOf(text)
+  if (!isReader(program)) return true
+  const name = basename(program)
+  if (name === 'sed') {
+    if (argv.shift() !== '-n' || !/^\d*p$/.test(argv.shift() ?? '')) return true
+  } else if (name === 'grep') {
+    while (/^-[in]+$/.test(argv[0] ?? '')) argv.shift()
+    if (!argv[0] || argv.shift().startsWith('-')) return true
+  } else if (name === 'head' || name === 'tail') {
+    if (argv[0] === '-n') {
+      argv.shift()
+      if (!/^\d+$/.test(argv.shift() ?? '')) return true
+    }
   }
-  return false
+  if (argv[0] === '--') argv.shift()
+  if (!argv.length || argv.some(path => path.startsWith('-')) || !ctx.cwd?.startsWith('/')) return true
+  try {
+    for (const path of argv) if (!(await insideWorkspace(path, ctx))) return true
+    return false
+  } catch { return true }
 }
 
 export async function sourceKind(tool, args, ctx) {

@@ -5,6 +5,7 @@ import { lstat, mkdir, open, realpath } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { decideExit, loadExitConfig, readCanarySet } from './lib/exit.mjs'
 import { decideTaint, loadTaintSettings, sourceKind } from './lib/taint.mjs'
 
@@ -22,10 +23,35 @@ const readPaths = ['target_file', 'file_path', 'path']
 const readKeys = new Set([...readPaths, 'offset', 'limit', 'pages', 'format'])
 const grepKeys = new Set(['pattern', 'path', 'glob', 'output_mode', '-A', '-B', '-C', '-i', 'type', 'head_limit', 'offset'])
 const MAX = 4 * 1024 * 1024
-const object = value => value !== null && Object.getPrototypeOf(value) === Object.prototype
+const object = value => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
 const text = value => typeof value === 'string' && value.trim() && !value.includes('\0')
 const inside = (path, dir) => path === dir || path.startsWith(dir + sep)
-const compare = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+function parseEnvelope(raw) {
+  const event = JSON.parse(raw)
+  // JSON.parse validates the grammar, but discards duplicate members. Scan
+  // structural tokens and decoded keys (including escaped spellings) in the raw JSON.
+  const scopes = []
+  let start, end
+  for (let i = 0; i < raw.length; i++) {
+    const token = raw[i]
+    if (token === '"') {
+      start = i
+      while (raw[++i] !== '"') if (raw[i] === '\\') i++
+      end = i + 1
+    } else if (token === '{' || token === '[') {
+      if (scopes.length >= 128) throw new Error('deep JSON envelope')
+      scopes.push(token === '{' ? new Set() : null)
+    } else if (token === '}' || token === ']') scopes.pop()
+    else if (token === ':') {
+      const keys = scopes.at(-1)
+      const key = JSON.parse(raw.slice(start, end))
+      if (keys.has(key)) throw new Error('duplicate JSON key')
+      keys.add(key)
+    }
+  }
+  return event
+}
 
 async function maybe(fn, path) {
   try { return await fn(path) } catch (err) { if (err.code !== 'ENOENT') throw err; return null }
@@ -75,19 +101,24 @@ function translate(name, args) {
 async function check(event) {
   const root = process.env.GROK_PLUGIN_ROOT || process.env.CLAUDE_PLUGIN_ROOT
   if (!root || await realpath(root) !== await realpath(fileURLToPath(new URL('../', import.meta.url)))) throw new Error('wrong plugin root')
-  if (!object(event) || !['pre_tool_use', 'PreToolUse'].includes(event.hookEventName) ||
-      !['pre_tool_use', 'PreToolUse'].includes(event.hook_event_name ?? event.hookEventName) ||
-      (Object.hasOwn(event, 'toolInputTruncated') && event.toolInputTruncated !== false)) throw new Error('wrong hook envelope')
-  for (const [camel, snake] of [['toolName', 'tool_name'], ['toolInput', 'tool_input'], ['sessionId', 'session_id']]) {
-    if (Object.hasOwn(event, snake) && !compare(event[camel], event[snake])) throw new Error('conflicting aliases')
+  const names = ['pre_tool_use', 'PreToolUse']
+  if (!object(event) || !names.includes(event.hookEventName) ||
+      (Object.hasOwn(event, 'hook_event_name') && !names.includes(event.hook_event_name)) ||
+      event.toolInputTruncated !== false ||
+      (Object.hasOwn(event, 'tool_input_truncated') && event.tool_input_truncated !== false)) throw new Error('wrong hook envelope')
+  for (const [camel, snake] of [['toolName', 'tool_name'], ['toolInput', 'tool_input'],
+    ['sessionId', 'session_id'], ['toolUseId', 'tool_use_id'], ['workspaceRoot', 'workspace_root']]) {
+    if (Object.hasOwn(event, snake) && !isDeepStrictEqual(event[camel], event[snake])) throw new Error('conflicting aliases')
   }
-  const { toolName, toolInput: args, sessionId } = event
-  if (!text(toolName) || toolName.length > 160 || !text(sessionId) || sessionId.length > 160 || !object(args)) throw new Error('invalid tool envelope')
+  const { toolName, toolInput: args, sessionId, toolUseId } = event
+  if (![toolName, sessionId, toolUseId].every(id => text(id) && id.length <= 256) || !object(args)) throw new Error('invalid tool envelope')
   const tool = translate(toolName, args)
   const rawData = process.env.GROK_PLUGIN_DATA || process.env.CLAUDE_PLUGIN_DATA
   const override = process.env.AXIOM_SHIELD_CANARY_DIR
-  const cwd = event.cwd ?? event.workspaceRoot
-  if (!rawData || !isAbsolute(rawData) || !text(cwd) || !isAbsolute(cwd) || (override && !isAbsolute(override))) throw new Error('missing plugin location')
+  const cwd = event.cwd
+  const workspace = Object.hasOwn(event, 'workspaceRoot') ? event.workspaceRoot : cwd
+  if (!rawData || !isAbsolute(rawData) || (Object.hasOwn(event, 'cwd') && (!text(cwd) || !isAbsolute(cwd))) ||
+      !text(workspace) || !isAbsolute(workspace) || (override && !isAbsolute(override))) throw new Error('missing plugin location')
   await mkdir(rawData, { recursive: true, mode: 0o700 })
   await privateDir(rawData)
   const data = await realpath(rawData)
@@ -99,16 +130,22 @@ async function check(event) {
   const serialize = JSON.stringify(args)
   if (/(?:canary\.key|canaries\.json|grok-taint|axiom.shield.*canary)/i.test(serialize) ||
       [rawData, data, canary].some(p => serialize.includes(p))) return protectedState
-  const expand = p => p.startsWith('~/') && process.env.HOME ? join(process.env.HOME, p.slice(2)) : resolve(cwd, p)
+  const home = process.env.HOME && isAbsolute(process.env.HOME) ? process.env.HOME : undefined
+  const expand = p => {
+    if (p === '~' || p.startsWith('~/')) return home ? join(home, p.slice(2)) : null
+    return !p.startsWith('~') && (isAbsolute(p) || cwd) ? resolve(cwd ?? '/', p) : null
+  }
   if (['Read', 'Grep', 'Glob'].includes(tool)) {
     const target = args.target_file ?? args.file_path ?? args.path ?? args.target_directory ?? '.'
     if (!text(target)) throw new Error('unknown path')
-    const effective = expand(target), real = await maybe(realpath, effective)
+    const effective = expand(target)
+    if (!effective) throw new Error('unknown cwd for native relative read')
+    const real = await maybe(realpath, effective)
     if ([effective, real].some(p => p && [data, canary].some(d => inside(p, d) || (tool !== 'Read' && inside(d, p))))) return protectedState
     // Supply the normalized read path to M1 without replacing raw fields for M2.
     args.path = target
   }
-  const ctx = { settings, cwd, home: process.env.HOME, realPath: p => maybe(realpath, p) }
+  const ctx = { settings: { ...settings, workspace_roots: [workspace] }, cwd, home, realPath: p => maybe(realpath, p) }
   const store = await readCanarySet({ readBytes: p => privateRead(p, 32),
     readPrivate: async p => (await privateRead(p, 1024 * 1024))?.toString('utf8') ?? null }, canary)
   const result = await decideExit(tool, args, exit, store, { native: !tool.startsWith('mcp__') })
@@ -140,7 +177,7 @@ try {
     if ((size += chunk.length) > MAX) throw new Error('oversized payload')
     chunks.push(chunk)
   }
-  const event = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
+  const event = parseEnvelope(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
   const reason = await check(event)
   if (reason) { console.log(JSON.stringify({ decision: 'deny', reason })); process.exitCode = 2 }
 } catch {
