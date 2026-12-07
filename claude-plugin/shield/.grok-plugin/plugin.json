@@ -1,0 +1,13 @@
+{
+  "name": "axiom-shield",
+  "description": "Shield M1/M2 tool-call checks only; no pinning, approval prompts or streaming reply protection.",
+  "version": "0.3.0",
+  "author": {
+    "name": "Deploy Axiom",
+    "email": "axiom@deployaxiom.com"
+  },
+  "homepage": "https://github.com/percyhendrux123-prog/axiom-shield",
+  "repository": "https://github.com/percyhendrux123-prog/axiom-shield",
+  "license": "MIT",
+  "hooks": "./hooks/grok.json"
+}

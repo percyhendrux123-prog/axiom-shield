@@ -14,3 +14,11 @@ Restart the session after installation. `AXIOM_SHIELD_PIN_DIR` overrides `pin_di
 The mod writes version 1 pins and pending observations using the host's `$.fs` API. It uses a conditional create for a lock within the same Claude configuration directory, then replaces documents with a same-directory rename. Those operations do not coordinate with Python POSIX locks, different Claude configuration directories, or unrelated writers. Use separate pin directories for concurrent hosts. If a crashed mod leaves `pending/.mod-lock`, close all Shield sessions using that directory before removing the stale marker. File modes and directory durability depend on the host's file API; the mod does not claim POSIX `flock` or `fsync` guarantees. Strong owner isolation requires OS separation, not a mod setting.
 
 Contact: axiom@deployaxiom.com.
+
+## Grok Build (Terminal UI)
+
+**On Grok:** Requires Node 22+. M1 reserves taint before supported source tools dispatch; false positives can persist for the whole session. M2 can veto arguments, not redact replies or hold the stream. No definition pinning or argument-bound review. Owner-supplied `AXIOM_SHIELD_CANARY_DIR` can point to an existing private store; otherwise the hook reads its own plugin data. Only installed, trusted hooks and supported tool shapes are covered. It is not a sandbox.
+
+`tool.check` / `tool.call` → `PreToolUse` for M1 taint and M2 outbound arguments; `session.start` / `turn.start` → no reset (durable session marker); no `tool.describe`, `tool.offer`, `turn.step`, or owner-bound `command.run` equivalent.
+
+Use `grok inspect --json` with the plugin root to verify discovery and trust before relying on this port.
