@@ -17,9 +17,9 @@ Contact: axiom@deployaxiom.com.
 
 ## Grok Build (Terminal UI)
 
-**On Grok:** Requires Node 22+. M1 reserves taint before supported source tools dispatch; false positives can persist for the whole session. M2 can veto arguments, not redact replies or hold the stream. No definition pinning or argument-bound review. Owner-supplied `AXIOM_SHIELD_CANARY_DIR` can point to an existing private store; otherwise the hook reads its own plugin data. Only installed, trusted hooks and supported tool shapes are covered. It is not a sandbox.
+**On Grok:** Coverage is partial. Requires Node 22+. M1 reserves taint before supported source tools dispatch; false positives can persist for the whole session. M2 can veto arguments, not redact replies or hold the stream. No definition pinning or argument-bound review. Owner-supplied `AXIOM_SHIELD_CANARY_DIR` can point to an existing private store; otherwise the hook reads its own plugin data. Only installed, trusted hooks and supported tool shapes are covered. It is not a sandbox.
 
-Shell calls on Grok reserve taint unless Shield recognizes a simple non-reader (`pwd` or literal `echo`) or can resolve every operand of a supported literal reader to a regular workspace file. This assumes owner-trusted shell startup and commands, and checks paths before dispatch; it does not pin open files or sandbox commands.
+In a clean session, Shield lets the first otherwise-allowed unknown shell call dispatch and reserves taint before it runs. Later calls that Shield holds for owner review are denied in Grok, not presented for approval there. Shield can recognize some simple non-readers (`pwd` or literal `echo`) and some literal readers whose operands all resolve to regular workspace files. The network heuristic can still mark the session as tainted when a literal `echo` just prints text that looks like network use. These checks assume owner-trusted shell startup and commands; they do not pin open files or sandbox commands.
 
 `tool.check` / `tool.call` → `PreToolUse` for M1 taint and M2 outbound arguments; `session.start` / `turn.start` → no reset (durable session marker); no `tool.describe`, `tool.offer`, `turn.step`, or owner-bound `command.run` equivalent.
 
