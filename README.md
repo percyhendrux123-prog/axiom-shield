@@ -186,4 +186,4 @@ The M2 timing guard allows 1 second per guarded case. On slow or shared machines
 
 Contact: axiom@deployaxiom.com. Security reports: see [SECURITY.md](SECURITY.md).
 
-License: MIT, (c) 2026 P. K. Stewart.
+License: MIT, (c) 2026 Deploy Axiom.
