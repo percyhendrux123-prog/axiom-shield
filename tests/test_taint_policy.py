@@ -47,7 +47,8 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(self.source(tool), 'web')
         for tool, field in [('vision_analyze', 'image_url'), ('video_analyze', 'video_url')]:
             self.assertEqual(self.source(tool, {field: 'https://example.com/'}), 'web')
-            self.assertIsNone(self.source(tool, {field: 'media.fixture'}))
+            self.assertEqual(self.source(tool, {field: 'www.example.com/media'}), 'web')
+            self.assertIsNone(self.source(tool, {field: './media.fixture'}))
         self.assertEqual(self.source('get_demo', provenance=('mcp', 'forum')), 'mcp')
         self.assertEqual(self.source('mcp_demo_read'), 'mcp')
         self.assertIsNone(self.source('mcp__curated__get'), None)
@@ -122,6 +123,79 @@ class PolicyTests(unittest.TestCase):
                                                 'broken': 'https://['}),
                          {'example.org', 'example.com', '<unparsed>'})
         self.assertEqual(hosts_of('web_search', {'query': 'https://example.com/'}), set())
+
+    def test_scheme_less_web_fetches_follow_the_preset(self):
+        self.state.note(is_source('web_search', {}, self.ctx))
+        host = 'www.example.net'
+        for tool in ('web_extract', 'get_webpage'):
+            for tail in ('', '/?data=fixture'):
+                for preset in gate.PRESETS:
+                    with self.subTest(tool=tool, tail=tail, preset=preset):
+                        verdict = gate.decide_taint(tool, {'url': host + tail}, self.state,
+                                                    gate.Settings(preset=preset))
+                        quiet_plain = preset == 'quiet' and tool == 'web_extract' and not tail
+                        expected = ('allow', 'TAINTED_OK', ()) if quiet_plain else (
+                            'approve', 'TAINTED_NEW_HOST', (host,))
+                        self.assertEqual((verdict.action, verdict.code, verdict.new_hosts), expected)
+                        self.assertEqual(verdict.hosts, (host,))
+
+    def test_scheme_less_destination_fields_and_whole_args(self):
+        for key in ('url', 'uri', 'href', 'link', 'target'):
+            self.assertEqual(hosts_of('browser_navigate', {key: 'WWW.example.net.:443/path'}), {'www.example.net'})
+        self.assertEqual(hosts_of('get_webpage', 'example.net'), {'example.net'})
+        self.assertEqual(hosts_of('web_extract', {'items': [{'page': 'example.net/?p=1'}]}), {'example.net'})
+        self.assertEqual(hosts_of('web_extract', {'prompt': 'Summarize pages from example.net'}), set())
+        self.assertEqual(hosts_of('web_extract', {'urls': ['bücher.example.net', 'xn--bcher-kva.example.net']}),
+                         {'xn--bcher-kva.example.net'})
+        self.assertEqual(hosts_of('web_search', {'query': 'example.net'}), set())
+        self.assertEqual(hosts_of('terminal', {'url': 'example.net', 'command': 'cat example.net'}), set())
+        self.assertEqual(hosts_of('read_file', {'path': 'example.net'}), set())
+        self.assertEqual(hosts_of('web_extract', {'urls': ['example.net'] * 200}), {'example.net', '<unparsed>'})
+
+    def test_shared_host_vectors(self):
+        for item in json.loads((Path(__file__).parent / "vectors" / "hosts.json").read_text(encoding="utf-8")):
+            with self.subTest(item=item["id"], args=item["args"]):
+                self.assertEqual(sorted(hosts_of(item["tool"], item["args"])), item["hosts"])
+
+    def test_free_text_fields_are_not_destinations(self):
+        self.assertEqual(hosts_of('WebFetch', {'url': 'https://example.net/', 'prompt': 'Summarize.'}), {'example.net'})
+        self.assertEqual(hosts_of('WebFetch', {'url': 'https://example.net/', 'prompt': '1.5'}), {'example.net'})
+        self.assertEqual(hosts_of('vision_analyze', {'image_url': './photo.png', 'question': 'Count.'}), set())
+        for key in ('prompt', 'question', 'query', 'text', 'instructions', 'message', 'description', 'title'):
+            with self.subTest(key=key):
+                self.assertEqual(hosts_of('web_extract', {key: 'example.org'}), set())
+                self.assertEqual(hosts_of('web_extract', {key: 'Read https://example.org/a'}), {'example.org'})
+        # A bare value must still be a dotted hostname after normalization.
+        for value in ('Summarize.', 'Count。', 'localhost.'):
+            with self.subTest(value=value):
+                self.assertEqual(hosts_of('web_extract', {'page': value}), set())
+                self.assertEqual(hosts_of('web_extract', {'url': value}), set())
+        self.assertEqual(hosts_of('web_extract', {'page': 'example.net.'}), {'example.net'})
+        self.assertEqual(hosts_of('web_extract', {'url': 'example.net'}), {'example.net'})
+
+    def test_free_text_fields_do_not_ask_under_any_preset(self):
+        self.state.note(is_source('web_search', {}, self.ctx))
+        for preset in gate.PRESETS:
+            settings = gate.Settings(preset=preset, allowed_hosts=('example.net',))
+            for tool, args in (('web_extract', {'urls': ['https://example.net/'], 'prompt': 'Summarize.'}),
+                               ('web_extract', {'urls': ['https://example.net/'], 'prompt': '1.5'}),
+                               ('web_extract', {'urls': ['https://example.net/'], 'question': 'Count.'})):
+                with self.subTest(preset=preset, args=args):
+                    verdict = gate.decide_taint(tool, args, self.state, settings)
+                    self.assertEqual((verdict.action, verdict.new_hosts), ('allow', ()))
+
+    def test_unverifiable_web_destinations_are_not_quiet_exempt(self):
+        self.state.note(is_source('web_search', {}, self.ctx))
+        self.state.seen_hosts.update(('example.net', '<unparsed>'))
+        settings = gate.Settings(preset='quiet')
+        for value in ('example.net:bad', 'example..net', 'example.net/with space', 'https:/example.net',
+                      'example.net.123', '//example.net', '[2001:db8::1]', 'https//example.net/path',
+                      'https://example.net/a\x00b', 'example.xn--0/path', 'xn--0.example.net/path',
+                      'xn----bga.example.net', 'xn----9fa.example.net', 'xn--a--b-bpa.example.net'):
+            with self.subTest(value=value):
+                verdict = gate.decide_taint('web_extract', {'urls': ['https://example.net', value]},
+                                            self.state, settings)
+                self.assertEqual((verdict.action, verdict.new_hosts), ('approve', ('<unparsed>',)))
 
     def test_host_extraction_caps_mark_destination_unparsed(self):
         value = 'https://example.com/'

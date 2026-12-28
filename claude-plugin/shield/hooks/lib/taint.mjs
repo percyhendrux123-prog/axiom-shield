@@ -6,6 +6,22 @@ import { timestamp } from './gate.mjs'
 const UNPARSED = '<unparsed>'
 const search = new Set(['web_search', 'WebSearch', 'x_search'])
 const shell = new Set(['Bash', 'PowerShell', 'Monitor'])
+// Tools whose job is to load an address, whichever server offers them (mcp__fetch__fetch, open_url).
+const fetchTool = /^(?:fetch|curl|wget|web_?(?:fetch|extract|crawl)|http_get|(?:.*_)?(?:fetch|open|get|visit|browse|crawl|scrape|extract|load|navigate|goto)_?(?:url|web_?page|web_?site|page|site)s?|browser_(?:navigate|open|goto))$/i
+const mediaTools = new Set(['vision_analyze', 'video_analyze', 'drive_preview', 'desktop_preview'])
+// Fields that hold an address, and fields of the media tools that hold an address or a local file.
+const urlKeys = new Set(['url', 'urls', 'uri', 'href', 'link', 'links', 'image_url', 'video_url'])
+const fileKeys = new Set(['target', 'path'])
+const numberHost = /^(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}\.?(?::[0-9]+)?$/i
+const fourNumbers = /^(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){3}\.?(?::[0-9]+)?$/i
+// File endings that are not top-level domains, and ones that are both.
+const notTlds = new Set(('png jpg jpeg gif webp bmp tif tiff heic avif svg pdf mp4 webm avi mkv mp3 wav flac html htm txt csv tsv json ' +
+  'jsonl xml yaml yml toml js mjs jsx tsx css docx xlsx pptx').split(' '))
+const fileEndings = new Set([...notTlds, ...'md mov zip py sh rs pl ps ts app doc'.split(' ')])
+// Prose fields, mirrored in hosts.py: explicit URLs still count, bare words never do.
+const freeTextKeys = new Set(['prompt', 'question', 'query', 'q', 'text', 'message', 'messages', 'content', 'instructions',
+  'instruction', 'description', 'title', 'caption', 'body', 'task', 'goal', 'notes', 'comment',
+  'summary', 'context', 'system', 'system_prompt', 'reason'])
 const priority = ['send', 'spend', 'scrub', 'spin', 'shell', 'write', 'unknown']
 const narrow = new Set(['send', 'spend', 'scrub'])
 const safe = new Set(['read', 'local_write'])
@@ -56,25 +72,108 @@ export function normalizeHost(authority, scheme = '') {
   } catch { return UNPARSED }
 }
 
-function* strings(value, depth = 0) {
-  if (depth > 10) { yield null; return }
-  if (typeof value === 'string') yield value
-  else if (value && typeof value === 'object') for (const item of Object.values(value)) yield* strings(item, depth + 1)
+// How a bare name in this field is read, mirrored in hosts.py: 'url' (an address, so a broken one is
+// held), 'soft' (only if it is a valid host), 'file' (the same, unless it reads as a file name), or null.
+function roleOf(tool, name) {
+  const key = String(name).toLowerCase()
+  if (shell.has(tool) || freeTextKeys.has(key)) return null
+  const leaf = tool.split('__').at(-1)
+  const fetches = fetchTool.test(leaf)
+  if (urlKeys.has(key)) return fetches || mediaTools.has(leaf) || leaf === 'computer_use' || leaf.startsWith('browser_') ? 'url' : 'soft'
+  if (fetches) return 'soft'
+  return mediaTools.has(leaf) && fileKeys.has(key) ? 'file' : null
 }
 
-function* urlsOf(args) {
+// Yield [string, role].
+function* strings(value, tool = '', role = null, depth = 0) {
+  if (depth > 10) { yield [null, role]; return }
+  if (typeof value === 'string') yield [value, role]
+  else if (Array.isArray(value)) for (const item of value) yield* strings(item, tool, role, depth + 1)
+  else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) yield* strings(item, tool, roleOf(tool, key), depth + 1)
+  }
+}
+
+function validALabel(label) {
+  if (!label.startsWith('xn--')) return true
+  // URL can preserve an undecodable ASCII A-label. Decode RFC 3492 first,
+  // then require the platform's Unicode-to-ASCII parser to round-trip it.
+  const encoded = label.slice(4), baseEnd = encoded.lastIndexOf('-')
+  const points = [...encoded.slice(0, Math.max(0, baseEnd))].map(ch => ch.charCodeAt(0))
+  let cursor = baseEnd + 1, index = 0, codePoint = 128, bias = 72
+  if (cursor === encoded.length) return false
+  while (cursor < encoded.length) {
+    const previous = index
+    let weight = 1
+    for (let k = 36; ; k += 36) {
+      if (cursor === encoded.length) return false
+      const ch = encoded.charCodeAt(cursor++)
+      const digit = ch >= 97 ? ch - 97 : ch - 22
+      if (digit < 0 || digit >= 36 || ch === 45) return false
+      index += digit * weight
+      if (index > 0x10ffff * 64) return false // At most 63 code points per input label.
+      const threshold = Math.min(26, Math.max(1, k - bias))
+      if (digit < threshold) break
+      weight *= 36 - threshold
+      if (!Number.isSafeInteger(weight)) return false
+    }
+    const size = points.length + 1
+    let delta = Math.floor((index - previous) / (previous === 0 ? 700 : 2))
+    delta += Math.floor(delta / size)
+    bias = 0
+    while (delta > 455) { delta = Math.floor(delta / 35); bias += 36 }
+    bias += Math.floor(36 * delta / (delta + 38))
+    codePoint += Math.floor(index / size)
+    if (codePoint > 0x10ffff) return false
+    index %= size
+    points.splice(index++, 0, codePoint)
+  }
+  const hyphen = 0x2d
+  if (points[0] === hyphen || points.at(-1) === hyphen || (points[2] === hyphen && points[3] === hyphen)) return false
+  try { return new URL(`https://${String.fromCodePoint(...points)}`).hostname === label } catch { return false }
+}
+
+function implicitUrl(value, role) {
+  // Infer only whole destinations; never mine bare hosts from prose.
+  const text = value.trim()
+  const strict = role === 'url'
+  if (/^(?:https?|wss?|ftp):\/\//i.test(text)) {
+    return strict && (text !== value || /[\s<>"'`]/.test(text)) ? UNPARSED : null
+  }
+  if (/^(?:[/\\]{2}|\[[^\s]*:|(?:https?|wss?|ftp)(?::|\/\/)|[a-z][a-z0-9+.-]*:\/\/)/i.test(text)) return UNPARSED
+  if (/^(?:\/|\.\.?\/|~)/.test(text)) return null
+  const authority = text.split(/[/\\?#]/, 1)[0]
+  // A browser reads 2130706433 and 0x7f.1 as addresses, and %2e as a dot.
+  if ((strict ? numberHost : fourNumbers).test(authority) || (strict && authority.includes('%'))) return UNPARSED
+  const dotted = authority.replace(/[\u3002\uff0e\uff61]/g, '.')
+  if (!dotted.includes('.') || dotted === '.' || dotted === '..' || (!strict && /\s/.test(authority))) return null
+  const last = dotted.replace(/\.+$/, '').split('.').at(-1).toLowerCase()
+  // photo.png cannot be a public host; notes.md in a path field is a file.
+  if (text === authority && (notTlds.has(last) || (role === 'file' && fileEndings.has(last)))) return null
+  const broken = strict || (authority.includes('@') && (authority.includes(':') || text !== authority)) ? UNPARSED : null
+  if (text !== value || /[\s<>"'`\\\x00-\x1f\x7f]/.test(text)) return broken
+  const host = normalizeHost(authority, 'https')
+  const labels = host.split(':', 1)[0].split('.')
+  if (host !== UNPARSED && labels.length < 2) return null // e.g. "Summarize." is a word, not a hostname.
+  if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(labels.at(-1)) || !labels.every(validALabel)) return broken
+  return `https://${text}`
+}
+
+function* urlsOf(tool, args) {
   let count = 0
-  for (const str of strings(args)) {
+  for (const [str, role] of strings(args, tool, typeof args === 'string' ? roleOf(tool, 'url') : null)) {
     if (str === null) { yield UNPARSED; return }
-    for (const match of str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi)) {
-      yield match[0]
+    const implicit = role && implicitUrl(str, role)
+    const explicit = Array.from(str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi), match => match[0])
+    for (const url of implicit ? [implicit, ...explicit] : explicit) {
+      yield url
       if (++count === 200) { yield UNPARSED; return }
     }
   }
 }
 
 function urlParts(url) {
-  if (url.includes('\\')) return null
+  if (/[\\\x00-\x1f\x7f]/.test(url)) return null
   const parts = /^(https?|wss?|ftp):\/\/([^/?#]*)([^?#]*)/i.exec(url)
   if (!parts) return null
   const host = normalizeHost(parts[2].split('@').at(-1), parts[1].toLowerCase())
@@ -109,7 +208,7 @@ function* shellHosts(text) {
 
 export function hostsOf(tool, args) {
   if (search.has(tool)) return []
-  const found = new Set(Array.from(urlsOf(args), url => urlParts(url)?.host ?? UNPARSED))
+  const found = new Set(Array.from(urlsOf(tool, args), url => urlParts(url)?.host ?? UNPARSED))
   if (shell.has(tool)) for (const host of shellHosts(commandText(args))) found.add(host)
   return [...found].sort()
 }
@@ -278,9 +377,11 @@ function trustedKanban(result, trusted) {
 
 function quietFetch(tool, args) {
   if (tool !== 'WebFetch') return false
-  const urls = [...urlsOf(args)]
-  return urls.length > 0 && urls.every(url => /^https?:\/\//i.test(url) && !/[?#]/.test(url) &&
-    urlParts(url)?.host !== UNPARSED && [...(urlParts(url)?.path ?? '')].length < 200)
+  const urls = [...urlsOf(tool, args)]
+  return urls.length > 0 && urls.every(url => {
+    const parts = urlParts(url)
+    return /^https?:\/\//i.test(url) && !/[?#]/.test(url) && parts && parts.host !== UNPARSED && [...parts.path].length < 200
+  })
 }
 
 function engineError(categories, effective = categories) {

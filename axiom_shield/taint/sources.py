@@ -11,7 +11,7 @@ from ..pinning.canonical import fingerprint
 from ..pinning.gate import timestamp
 from ..pinning.store import _unique_object
 from ..vendor.standing_policy import inside
-from .hosts import SEPARATOR, SHELL_TOOLS, command_text, shell_words
+from .hosts import SEPARATOR, SHELL_TOOLS, command_text, has_http_target, shell_words
 
 _WEB = {"web_search", "web_extract", "x_search", "computer_use", "drive_preview", "desktop_preview"}
 _CURATED = {"memory", "skill_view", "skills_list", "todo_list", "clarify", "write_file", "patch"}
@@ -94,9 +94,8 @@ def _source_kind(tool, args, ctx):
     settings = ctx.settings
     if tool in _WEB or tool.startswith("browser_"):
         return "web"
-    if tool in {"vision_analyze", "video_analyze"} and any(
-            isinstance(args.get(key), str) and re.match(r"https?://", args[key], re.I)
-            for key in ("image_url", "video_url", "url", "target", "path")):
+    if tool in {"vision_analyze", "video_analyze", "WebFetch", "web_fetch", "fetch", "fetch_url",
+                "get_webpage", "open_url", "http_get", "web_crawl", "curl"} and has_http_target(tool, args):
         return "web"
     if tool in {"read_file", "search_files"} and not inside_any(
             _path(tool, args, ctx.cwd), settings.workspace_roots, ctx.cwd):

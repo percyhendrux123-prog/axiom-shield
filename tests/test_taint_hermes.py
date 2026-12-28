@@ -91,6 +91,22 @@ class TaintHookTests(unittest.TestCase):
             self.turn(hooks, 'turn2')
             self.assertEqual(self.pre(hooks, 'terminal', {'command': 'ls'}) is None, scope == 'turn')
 
+    def test_scheme_less_media_source_taints_before_its_result(self):
+        hooks = self.host(preset='quiet')
+        self.assertIsNone(self.pre(hooks, 'vision_analyze', {'image_url': 'media.example.net/figure.png'}))
+        asked = self.pre(hooks, 'web_extract', {'url': 'www.example.org/?note=fixture'})
+        self.assertEqual(asked['action'], 'approve')
+        self.assertEqual(asked['rule_key'], 'axiom-shield:taint:TAINTED_NEW_HOST:www.example.org')
+        self.assertIn('web via vision_analyze', asked['message'])
+
+    def test_media_question_is_not_a_destination(self):
+        for preset in ('strict', 'quiet', 'narrow'):
+            with self.subTest(preset=preset):
+                hooks = self.host(preset=preset)
+                self.turn(hooks, f'turn-{preset}')
+                self.assertIsNone(self.pre(hooks, 'web_extract', {'urls': ['https://example.com/']}))
+                self.assertIsNone(self.pre(hooks, 'vision_analyze', {'image_url': './photo.png', 'question': 'Count.'}))
+
     def test_provisional_kanban_refines_only_matching_posts(self):
         good = BOARD_FIXTURES[0]['kanban_result']
         trusted = BOARD_FIXTURES[0]['settings']['trusted_agents']
