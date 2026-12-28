@@ -165,6 +165,9 @@ class ExitHookTests(unittest.TestCase):
                 self.assertIsInstance(out, str)
                 self.assertTrue(out)
                 self.assertNotIn(MARKER, out)
+        with patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+            self.assertEqual(render('ordinary text'), module.WITHHELD)
+            self.assertEqual(render(MARKER), module.WITHHELD)
         release = threading.Event()
         self.addCleanup(release.set)
         with patch.object(module, 'guard_reply', side_effect=lambda *a: release.wait(5)), \

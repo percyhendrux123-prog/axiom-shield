@@ -8,10 +8,16 @@ const search = new Set(['web_search', 'WebSearch', 'x_search'])
 const shell = new Set(['Bash', 'PowerShell', 'Monitor'])
 // Tools whose job is to load an address, whichever server offers them (mcp__fetch__fetch, open_url).
 const fetchTool = /^(?:fetch|curl|wget|web_?(?:fetch|extract|crawl)|http_get|(?:.*_)?(?:fetch|open|get|visit|browse|crawl|scrape|extract|load|navigate|goto)_?(?:url|web_?page|web_?site|page|site)s?|browser_(?:navigate|open|goto))$/i
-const mediaTools = new Set(['vision_analyze', 'video_analyze', 'drive_preview', 'desktop_preview'])
-// Fields that hold an address, and fields of the media tools that hold an address or a local file.
+const previewTools = new Set(['drive_preview', 'desktop_preview']) // these add https:// to a bare address
+const lookTools = new Set(['vision_analyze', 'video_analyze']) // these read a bare name as a local file
+// Fields that hold an address in any tool, more names for one in a tool that loads addresses, names that
+// may hold one there, and fields that hold an address or a local file. Mirrored in hosts.py.
 const urlKeys = new Set(['url', 'urls', 'uri', 'href', 'link', 'links', 'image_url', 'video_url'])
+const addressKey = /^(?:(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address|host|hostname|domain|site|website|webpage|endpoint))s?)$/
+const maybeKeys = new Set(['target', 'page', 'pages', 'resource', 'location', 'source', 'src', 'input'])
 const fileKeys = new Set(['target', 'path'])
+// What is under these says something about the request, not where it goes.
+const aboutKeys = new Set(['headers', 'header', 'http_headers', 'extra_headers', 'cookies', 'metadata', 'meta'])
 const numberHost = /^(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}\.?(?::[0-9]+)?$/i
 const fourNumbers = /^(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){3}\.?(?::[0-9]+)?$/i
 // File endings that are not top-level domains, and ones that are both.
@@ -73,15 +79,19 @@ export function normalizeHost(authority, scheme = '') {
 }
 
 // How a bare name in this field is read, mirrored in hosts.py: 'url' (an address, so a broken one is
-// held), 'soft' (only if it is a valid host), 'file' (the same, unless it reads as a file name), or null.
-function roleOf(tool, name) {
+// held), 'soft' (only if it is a valid host), 'file' (the same, unless it reads as a file name), 'look'
+// (only with a path behind it), null (never) or 'about' (never, nor anything inside it).
+function roleOf(tool, name, parent = null) {
   const key = String(name).toLowerCase()
+  if (parent === 'about' || aboutKeys.has(key)) return 'about'
   if (shell.has(tool) || freeTextKeys.has(key)) return null
   const leaf = tool.split('__').at(-1)
+  if (lookTools.has(leaf)) return urlKeys.has(key) || fileKeys.has(key) ? 'look' : parent
   const fetches = fetchTool.test(leaf)
-  if (urlKeys.has(key)) return fetches || mediaTools.has(leaf) || leaf === 'computer_use' || leaf.startsWith('browser_') ? 'url' : 'soft'
-  if (fetches) return 'soft'
-  return mediaTools.has(leaf) && fileKeys.has(key) ? 'file' : null
+  if (urlKeys.has(key)) return fetches || previewTools.has(leaf) || leaf === 'computer_use' || leaf.startsWith('browser_') ? 'url' : 'soft'
+  if (fetches && addressKey.test(key)) return 'url'
+  if (fetches && maybeKeys.has(key)) return 'soft'
+  return previewTools.has(leaf) && fileKeys.has(key) ? 'file' : parent
 }
 
 // Yield [string, role].
@@ -90,7 +100,7 @@ function* strings(value, tool = '', role = null, depth = 0) {
   if (typeof value === 'string') yield [value, role]
   else if (Array.isArray(value)) for (const item of value) yield* strings(item, tool, role, depth + 1)
   else if (value && typeof value === 'object') {
-    for (const [key, item] of Object.entries(value)) yield* strings(item, tool, roleOf(tool, key), depth + 1)
+    for (const [key, item] of Object.entries(value)) yield* strings(item, tool, roleOf(tool, key, role), depth + 1)
   }
 }
 
@@ -133,8 +143,18 @@ function validALabel(label) {
   try { return new URL(`https://${String.fromCodePoint(...points)}`).hostname === label } catch { return false }
 }
 
+// An address field that names one label, such as localhost:8080/docs.
+function oneLabel(value, text, authority) {
+  // about:blank and data: name no host, and "#top" stays on the page.
+  if (!authority || /^[a-z][a-z0-9+-]*:(?![0-9])/i.test(text) || /\s/.test(authority)) return null
+  // One bare word: it could be a machine on the local network, or no address at all.
+  if (text !== value || (text === authority && !text.includes(':') && text.toLowerCase() !== 'localhost')) return UNPARSED
+  return normalizeHost(authority, 'https') === UNPARSED || /[\s<>"'`\\\x00-\x1f\x7f]/.test(text) ? UNPARSED : `https://${text}`
+}
+
 function implicitUrl(value, role) {
   // Infer only whole destinations; never mine bare hosts from prose.
+  if (role === 'about') return null
   const text = value.trim()
   const strict = role === 'url'
   if (/^(?:https?|wss?|ftp):\/\//i.test(text)) {
@@ -146,7 +166,9 @@ function implicitUrl(value, role) {
   // A browser reads 2130706433 and 0x7f.1 as addresses, and %2e as a dot.
   if ((strict ? numberHost : fourNumbers).test(authority) || (strict && authority.includes('%'))) return UNPARSED
   const dotted = authority.replace(/[\u3002\uff0e\uff61]/g, '.')
-  if (!dotted.includes('.') || dotted === '.' || dotted === '..' || (!strict && /\s/.test(authority))) return null
+  if (!dotted.includes('.')) return strict ? oneLabel(value, text, authority) : null
+  if (dotted === '.' || dotted === '..' || (!strict && /\s/.test(authority))) return null
+  if (role === 'look' && text === authority) return null // family.jxl: without https:// these tools open a file
   const last = dotted.replace(/\.+$/, '').split('.').at(-1).toLowerCase()
   // photo.png cannot be a public host; notes.md in a path field is a file.
   if (text === authority && (notTlds.has(last) || (role === 'file' && fileEndings.has(last)))) return null
@@ -154,7 +176,8 @@ function implicitUrl(value, role) {
   if (text !== value || /[\s<>"'`\\\x00-\x1f\x7f]/.test(text)) return broken
   const host = normalizeHost(authority, 'https')
   const labels = host.split(':', 1)[0].split('.')
-  if (host !== UNPARSED && labels.length < 2) return null // e.g. "Summarize." is a word, not a hostname.
+  // "Summarize." is a word with a full stop, not a hostname; "localhost./x" is one.
+  if (host !== UNPARSED && labels.length < 2) return strict && (text !== authority || authority.includes(':')) ? `https://${text}` : null
   if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(labels.at(-1)) || !labels.every(validALabel)) return broken
   return `https://${text}`
 }
@@ -164,9 +187,12 @@ function* urlsOf(tool, args) {
   for (const [str, role] of strings(args, tool, typeof args === 'string' ? roleOf(tool, 'url') : null)) {
     if (str === null) { yield UNPARSED; return }
     const implicit = role && implicitUrl(str, role)
-    const explicit = Array.from(str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi), match => match[0])
-    for (const url of implicit ? [implicit, ...explicit] : explicit) {
-      yield url
+    if (implicit) {
+      yield implicit
+      if (++count === 200) { yield UNPARSED; return }
+    }
+    for (const match of str.matchAll(/(?:https?|wss?|ftp):\/\/[^\s<>"'`]*/gi)) { // one at a time: the cap stops the search too
+      yield match[0]
       if (++count === 200) { yield UNPARSED; return }
     }
   }

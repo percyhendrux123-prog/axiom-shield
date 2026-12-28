@@ -111,7 +111,10 @@ class ExitHooks:
             except BaseException:
                 box['out'] = WITHHELD
 
-        worker = threading.Thread(target=work, daemon=True, name='axiom-shield-reply')
-        worker.start()
-        worker.join(UNHELD_LIMIT)
+        try:
+            worker = threading.Thread(target=work, daemon=True, name='axiom-shield-reply')
+            worker.start()
+            worker.join(UNHELD_LIMIT)
+        except Exception:  # no thread to be had: nothing was checked
+            return WITHHELD
         return box['out'] if 'out' in box else WITHHELD

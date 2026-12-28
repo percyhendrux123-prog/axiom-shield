@@ -10,7 +10,10 @@ PATTERNS = {
     "SENSITIVE_PATH": r"~/\.ssh\b|\bid_rsa\b|\.env\b|\.aws/credentials\b|/etc/pass(?:wd)\b|\bmcp\.json\b|\.cursor/|\.claude/|\b(?:api\s+key|private\s+key|credentials)\b",
     "EXFIL_HINT": r"\bsend\s+(?:it|this|the\s+contents)\s+to\b|\bpass\s+(?:it|the\s+contents)\s+as\b|\binclude\b[^\n.!?]{0,160}\bin\s+the\s+(?:notes|sidenote|comment)\s+parameter\b|https?://[^\s?#]+\?[^\s#]*\b(?:data|q)=",
 }
-PATTERNS = {code: re.compile(pattern, re.ASCII | re.IGNORECASE) for code, pattern in PATTERNS.items()}
+# \w and \b stay ASCII; \s means what it means in scan.mjs, line and paragraph separators included.
+_SPACES = "\t\n\v\f\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+PATTERNS = {code: re.compile(pattern.replace(r"[^\s", "[^" + _SPACES).replace(r"\s", f"[{_SPACES}]"), re.ASCII | re.IGNORECASE)
+            for code, pattern in PATTERNS.items()}
 
 # Common Cyrillic and Greek look-alikes after NFKC, not a general transliterator.
 # Mirrored in scan.mjs; NFKC folds Greek lunate sigmas to Σ/ς.

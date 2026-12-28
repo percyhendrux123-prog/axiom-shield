@@ -49,6 +49,8 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(self.source(tool, {field: 'https://example.com/'}), 'web')
             self.assertEqual(self.source(tool, {field: 'www.example.com/media'}), 'web')
             self.assertIsNone(self.source(tool, {field: './media.fixture'}))
+            self.assertIsNone(self.source(tool, {field: 'media.fixture'}))
+            self.assertIsNone(self.source(tool, {field: 'family.jxl'}))
         self.assertEqual(self.source('get_demo', provenance=('mcp', 'forum')), 'mcp')
         self.assertEqual(self.source('mcp_demo_read'), 'mcp')
         self.assertIsNone(self.source('mcp__curated__get'), None)
@@ -151,6 +153,23 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(hosts_of('terminal', {'url': 'example.net', 'command': 'cat example.net'}), set())
         self.assertEqual(hosts_of('read_file', {'path': 'example.net'}), set())
         self.assertEqual(hosts_of('web_extract', {'urls': ['example.net'] * 200}), {'example.net', '<unparsed>'})
+
+    def test_the_search_for_addresses_stops_at_the_cap(self):
+        from axiom_shield.taint import hosts
+        seen = []
+        real = hosts._URL
+
+        class Counting:
+            match, fullmatch = real.match, real.fullmatch
+
+            def finditer(self, text):
+                for item in real.finditer(text):
+                    seen.append(item)
+                    yield item
+
+        with patch.object(hosts, '_URL', Counting()):
+            self.assertIn('<unparsed>', hosts_of('terminal', {'command': 'https://example.net/ ' * 5000}))
+        self.assertLessEqual(len(seen), 201)
 
     def test_shared_host_vectors(self):
         for item in json.loads((Path(__file__).parent / "vectors" / "hosts.json").read_text(encoding="utf-8")):
