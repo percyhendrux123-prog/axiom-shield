@@ -135,6 +135,44 @@ class ExitHookTests(unittest.TestCase):
         self.assertNotIn(host, (self.pins / 'taint.log').read_text())
         self.assertNotIn(host, (self.pins / 'exit.log').read_text())
 
+    def test_tool_guard_that_breaks_blocks_the_call(self):
+        self.seed()
+        hooks = self.host()
+        module = __import__('sys').modules[hooks['transform_llm_output'].__self__.__class__.__module__]
+        with patch.object(module.ExitLog, 'record', side_effect=OSError(28, 'full')):
+            self.assertEqual(self.pre(hooks, 'terminal', {'command': MARKER})['action'], 'block')
+        with patch.object(module, 'decide_exit', side_effect=RuntimeError('fixture')):
+            self.assertEqual(self.pre(hooks, 'terminal', {'command': 'ls'})['action'], 'block')
+
+    def test_unheld_reply_guard_never_lets_the_original_through(self):
+        """Without hold_stream Hermes sends the original when this hook raises or times out, so it must do neither."""
+        import threading
+        import time
+        self.seed()
+        render = self.host(reply_guard='after')['transform_llm_output']
+        self.assertIsNone(render('ordinary text'))
+        self.assertNotIn(MARKER, render(MARKER))
+        too_long = MARKER + 'é' * (2**19 + 1)
+        module = __import__('sys').modules[render.__self__.__class__.__module__]
+        full_disk = patch.object(module.ExitLog, 'record', side_effect=OSError(28, 'full'))
+        for name, text, broken in (('too long', too_long, None), ('full disk', MARKER, full_disk)):
+            with self.subTest(name):
+                if broken:
+                    with broken:
+                        out = render(text)
+                else:
+                    out = render(text)
+                self.assertIsInstance(out, str)
+                self.assertTrue(out)
+                self.assertNotIn(MARKER, out)
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with patch.object(module, 'guard_reply', side_effect=lambda *a: release.wait(5)), \
+                patch.object(module, 'UNHELD_LIMIT', 0.05):
+            started = time.monotonic()
+            self.assertNotIn(MARKER, render(MARKER))
+            self.assertLess(time.monotonic() - started, 2)
+
     def test_legacy_host_registers_after_delivery_transform(self):
         self.seed()
 

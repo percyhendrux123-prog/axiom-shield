@@ -88,12 +88,12 @@ def register(ctx):
         ctx.register_hook("pre_llm_call", taint.pre_llm_call)
     if exit_guard and exit_settings.reply_guard != 'off':
         if exit_settings.reply_guard == 'after':
-            ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output)
+            ctx.register_hook('transform_llm_output', exit_guard.transform_unheld_output)
         else:
             params = signature(ctx.register_hook).parameters
             if 'hold_stream' in params or any(p.kind == Parameter.VAR_KEYWORD for p in params.values()):
                 ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output, hold_stream=True)
             else:
-                ctx.register_hook('transform_llm_output', exit_guard.transform_llm_output)
+                ctx.register_hook('transform_llm_output', exit_guard.transform_unheld_output)
                 logging.getLogger(__name__).warning('Axiom Shield: this Hermes host does not expose hold_stream; '
                                                     'only the final reply is rewritten, not the live stream.')

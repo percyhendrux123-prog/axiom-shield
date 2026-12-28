@@ -139,10 +139,13 @@ The many-runs subset contains seven clean tool calls and seven replies whose onl
 ## Limits
 
 - **Same user is not a security boundary.** An agent with an unrestricted shell can still edit what its OS user can edit. Shield blocks obvious routes; use a separate OS owner for strong pin storage.
-- **Hermes v0.1 blocks calls, not visibility.** A changed description can still appear in the model's tool list. Disable the server if you need to remove it from view immediately.
-- **Claude Code v0.1 pins MCP descriptions, not schemas.** Hermes and the stdio snapshot can detect schema changes that the mod cannot see. The mod uses host-visible descriptions and records server provenance as metadata, not as endpoint authentication.
+- **On Hermes, Shield blocks calls, not visibility.** A changed description can still appear in the model's tool list. Disable the server if you need to remove it from view immediately.
+- **On Claude Code, Shield pins MCP descriptions, not schemas.** Hermes and the stdio snapshot can detect schema changes that the mod cannot see. The mod uses host-visible descriptions and records server provenance as metadata, not as endpoint authentication.
 - **The scan is a warning heuristic, not a classifier.** A clean scan is not a safety verdict.
 - **Unchanged definitions do not guarantee unchanged behavior.** A server that changes only what it does or returns is outside M3. M1 treats untrusted output as a reason to ask before consequential actions; it does not verify server behavior.
+- **Shield has to be loaded.** If it is disabled, fails to load or its folder is missing, Hermes runs every call without it. `hermes plugins list` shows its state.
+- **A second plugin can change a call after Shield has checked it.** Hermes runs the changed arguments without asking Shield again. Don't pair Shield with a plugin that rewrites tool arguments unless you trust it.
+- **Code sees no hooks.** A script run by `terminal` or `execute_code` can fetch, send and write by itself. Shield judges the call that starts it, not what it does.
 - **Only the host's exposed hook paths are covered.** No cross-host locking protocol exists between the Python store and the Claude mod. Use distinct pin directories for concurrently active hosts or stop other writers before using another front end on the same directory.
 
 ## Known limits (open review findings)
@@ -160,7 +163,7 @@ Every finding from the M3, M1 and M2 code reviews is either fixed in this tree o
 - **M3 lock file.** An agent that can hold the pending-directory lock can stall pending writes and the owner's approval; there is no timeout.
 - **Fingerprints of integers above 2^53** differ between Python and the mod. That fails closed; use separate pin directories per host.
 - **`quiet` allows short URL paths to new hosts**, so data can leave in a path or subdomain under `quiet`. `strict` gates it.
-- **M2 link scan can be slow on unusual replies.** Some pathological reply shapes make link checking take time that grows with the square of the reply length. A guard error withholds the reply (fails closed); what each host does if the hook times out instead is not verified. A linear rewrite is in progress.
+- **M2 link scan can be slow on unusual replies.** Some pathological reply shapes make link checking take time that grows with the square of the reply length. A guard error or a check that runs too long withholds the reply. On Hermes 1.1.1 with `hold`, Hermes itself does that (read in its source, not run live). With `after`, or on a host without `hold_stream`, Shield sends a short notice in place of the reply after 20 seconds, so keep `plugins.hook_callback_timeout` above 20. Claude Code's behavior on a timeout is not verified.
 - **M2 large JSON tool arguments are scanned more than once.** Quoted values inside parsed JSON arguments are rescanned, which costs memory and time on very large arguments. Size, depth and node caps still apply and fail closed. This is an optimization, not a detection gap.
 - **M2 Python engine is slower than the JavaScript one** on text dense with encoded runs (about 4 to 5 seconds per MB, linear). It fails closed.
 - **M2 lone surrogates.** A literal unpaired surrogate in input makes the Python engine return an engine error (tool call blocked or reply withheld) while the JavaScript engine scans normally. Both fail safe; they are not yet identical.
@@ -172,7 +175,7 @@ Every finding from the M3, M1 and M2 code reviews is either fixed in this tree o
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests    # Python 3.10+; keep TMPDIR outside your home folder
 node --test claude-plugin/tests/
 ```
 
@@ -186,4 +189,4 @@ The M2 timing guard allows 1 second per guarded case. On slow or shared machines
 
 Contact: axiom@deployaxiom.com. Security reports: see [SECURITY.md](SECURITY.md).
 
-License: MIT, (c) 2026 Deploy Axiom.
+Changes: [CHANGELOG.md](CHANGELOG.md). License: MIT, (c) 2026 Deploy Axiom.

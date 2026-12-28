@@ -1,7 +1,7 @@
 {
   "name": "axiom-shield",
   "description": "Shield M1/M2 tool-call checks only; no pinning, approval prompts or streaming reply protection.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": {
     "name": "Deploy Axiom",
     "email": "axiom@deployaxiom.com"
