@@ -174,8 +174,8 @@ def _implicit_url(value, role):
         # In a field that only may hold an address, a port says that one label is a machine: localhost:8080.
         if strict:
             return _one_label(value, text, authority)
-        found = _one_label(value, text, authority) if role == "soft" and _LABEL_PORT.fullmatch(authority) else None
-        return None if found == UNPARSED else found
+        machine = role == "soft" and _LABEL_PORT.fullmatch(authority) and normalize_host(authority, "https") != UNPARSED
+        return _one_label(value, text, authority) if machine else None
     if dotted in {".", ".."} or (not strict and _SPACE.search(authority)):
         return None
     if role == "look" and text == authority:

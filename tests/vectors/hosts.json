@@ -90,5 +90,9 @@
   {"id": "89-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "b\u00fcro:8080"}, "hosts": ["xn--bro-hoa:8080"]},
   {"id": "90-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "b\u00fcro:8080"}, "hosts": ["xn--bro-hoa:8080"]},
   {"id": "91-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "xn--bro-hoa:8080/x"}, "hosts": ["xn--bro-hoa:8080"]},
-  {"id": "92-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "https://a.example.org/", "source": "\u2026:10", "item": "no_te:30", "value": "\u4e00 \u4e8c:30", "page": "09:15"}, "hosts": ["a.example.org"]}
+  {"id": "92-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "https://a.example.org/", "source": "\u2026:10", "item": "no_te:30", "value": "\u4e00 \u4e8c:30", "page": "09:15"}, "hosts": ["a.example.org"]},
+  {"id": "93-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "  localhost:8080  "}, "hosts": ["<unparsed>"]},
+  {"id": "94-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "localhost:8080/Team Notes"}, "hosts": ["<unparsed>"]},
+  {"id": "95-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "localhost:8080/Team%20Notes"}, "hosts": ["localhost:8080"]},
+  {"id": "96-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"item": "step:20 of 30", "value": "ratio:16 to 9"}, "hosts": []}
 ]

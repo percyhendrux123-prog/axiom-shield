@@ -170,8 +170,8 @@ function implicitUrl(value, role) {
   const dotted = authority.replace(/[\u3002\uff0e\uff61]/g, '.')
   if (!dotted.includes('.')) {
     if (strict) return oneLabel(value, text, authority)
-    const found = role === 'soft' && labelPort.test(authority) ? oneLabel(value, text, authority) : null
-    return found === UNPARSED ? null : found
+    const machine = role === 'soft' && labelPort.test(authority) && normalizeHost(authority, 'https') !== UNPARSED
+    return machine ? oneLabel(value, text, authority) : null
   }
   if (dotted === '.' || dotted === '..' || (!strict && /\s/.test(authority))) return null
   if (role === 'look' && text === authority) return null // family.jxl: without https:// these tools open a file
