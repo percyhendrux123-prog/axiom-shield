@@ -86,5 +86,9 @@
   {"id": "85-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "localhost:8080/docs"}, "hosts": ["localhost:8080"]},
   {"id": "86-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"target_server": "evil.example.net"}, "hosts": ["evil.example.net"]},
   {"id": "87-mcp__crm__update", "tool": "mcp__crm__update", "args": {"url": "localhost:3000"}, "hosts": ["localhost:3000"]},
-  {"id": "88-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "https://a.example.org/", "source": "10:30", "location": "New York", "page": "2", "value": "note", "item": "a:1", "input": "see localhost:8080"}, "hosts": ["a.example.org"]}
+  {"id": "88-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "https://a.example.org/", "source": "10:30", "location": "New York", "page": "2", "value": "note", "item": "a:1", "input": "see localhost:8080"}, "hosts": ["a.example.org"]},
+  {"id": "89-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "b\u00fcro:8080"}, "hosts": ["xn--bro-hoa:8080"]},
+  {"id": "90-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "b\u00fcro:8080"}, "hosts": ["xn--bro-hoa:8080"]},
+  {"id": "91-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server": "xn--bro-hoa:8080/x"}, "hosts": ["xn--bro-hoa:8080"]},
+  {"id": "92-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"url": "https://a.example.org/", "source": "\u2026:10", "item": "no_te:30", "value": "\u4e00 \u4e8c:30", "page": "09:15"}, "hosts": ["a.example.org"]}
 ]

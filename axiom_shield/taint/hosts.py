@@ -11,7 +11,7 @@ UNPARSED = "<unparsed>"
 SPACES = ("\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
           "\u2028\u2029\u202f\u205f\u3000\ufeff")
 _SPACE = re.compile(f"[{SPACES}]")
-_LABEL_PORT = re.compile(r"(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,63}:[0-9]{2,5}", re.I)
+_LABEL_PORT = re.compile(r"(?![0-9]+:)[^\x00-\x2c./:-@\[-`{-\x7f]{1,63}:[0-9]{2,5}")  # any alphabet; not 10:30
 _OTHER_SCHEME = re.compile(r"[a-z][a-z0-9+-]*:(?![0-9])", re.I | re.ASCII)
 SHELL_TOOLS = {"terminal", "execute_code", "process_manage", "read_terminal", "Bash", "PowerShell", "Monitor"}
 _SEARCH = {"web_search", "WebSearch", "x_search"}
@@ -172,7 +172,10 @@ def _implicit_url(value, role):
     dotted = re.sub(r"[\u3002\uff0e\uff61]", ".", authority)
     if "." not in dotted:
         # In a field that only may hold an address, a port says that one label is a machine: localhost:8080.
-        return _one_label(value, text, authority) if strict or role == "soft" and _LABEL_PORT.fullmatch(authority) else None
+        if strict:
+            return _one_label(value, text, authority)
+        found = _one_label(value, text, authority) if role == "soft" and _LABEL_PORT.fullmatch(authority) else None
+        return None if found == UNPARSED else found
     if dotted in {".", ".."} or (not strict and _SPACE.search(authority)):
         return None
     if role == "look" and text == authority:

@@ -16,7 +16,7 @@ const urlKeys = new Set(['url', 'urls', 'uri', 'href', 'link', 'links', 'image_u
 const addressKey = /^(?:(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address(?:es)?|host|hostname|domain|site|website|webpage|endpoint))s?)$/
 const maybeKey = /^(?:.*[_-])?(?:target|page|resource|location|source|src|input|item|value|destination|server)s?$/
 // In a field that only may hold an address, a port says that one label is a machine: localhost:8080.
-const labelPort = /^(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,63}:[0-9]{2,5}$/i
+const labelPort = /^(?![0-9]+:)[^\x00-\x2c./:-@[-`{-\x7f]{1,63}:[0-9]{2,5}$/ // any alphabet; not 10:30
 const fileKeys = new Set(['target', 'path'])
 // What is under these says something about the request, not where it goes.
 const aboutKeys = new Set(['headers', 'header', 'http_headers', 'extra_headers', 'cookies', 'metadata', 'meta'])
@@ -168,7 +168,11 @@ function implicitUrl(value, role) {
   // A browser reads 2130706433 and 0x7f.1 as addresses, and %2e as a dot.
   if ((strict ? numberHost : fourNumbers).test(authority) || (strict && authority.includes('%'))) return UNPARSED
   const dotted = authority.replace(/[\u3002\uff0e\uff61]/g, '.')
-  if (!dotted.includes('.')) return strict || (role === 'soft' && labelPort.test(authority)) ? oneLabel(value, text, authority) : null
+  if (!dotted.includes('.')) {
+    if (strict) return oneLabel(value, text, authority)
+    const found = role === 'soft' && labelPort.test(authority) ? oneLabel(value, text, authority) : null
+    return found === UNPARSED ? null : found
+  }
   if (dotted === '.' || dotted === '..' || (!strict && /\s/.test(authority))) return null
   if (role === 'look' && text === authority) return null // family.jxl: without https:// these tools open a file
   const last = dotted.replace(/\.+$/, '').split('.').at(-1).toLowerCase()
