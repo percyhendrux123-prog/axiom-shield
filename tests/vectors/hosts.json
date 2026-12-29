@@ -76,5 +76,10 @@
   {"id": "75-desktop_preview", "tool": "desktop_preview", "args": {"url": "localhost:3000"}, "hosts": ["localhost:3000"]},
   {"id": "76-WebFetch", "tool": "WebFetch", "args": {"url": "https://catalog.example.net/\ufeff"}, "hosts": ["<unparsed>", "catalog.example.net"]},
   {"id": "77-WebFetch", "tool": "WebFetch", "args": {"url": "https://catalog.example.net/\u2028"}, "hosts": ["<unparsed>", "catalog.example.net"]},
-  {"id": "78-mcp__crm__update", "tool": "mcp__crm__update", "args": {"url": "localhost"}, "hosts": []}
+  {"id": "78-mcp__crm__update", "tool": "mcp__crm__update", "args": {"url": "localhost"}, "hosts": []},
+  {"id": "79-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"addresses": ["evil.example.net", "localhost:81"]}, "hosts": ["evil.example.net", "localhost:81"]},
+  {"id": "80-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"server_addresses": ["2130706433"]}, "hosts": ["<unparsed>"]},
+  {"id": "81-mcp__fetch__fetch", "tool": "mcp__fetch__fetch", "args": {"domains": ["evil.example.net"], "websites": ["a.example.org"]}, "hosts": ["a.example.org", "evil.example.net"]},
+  {"id": "82-web_crawl", "tool": "web_crawl", "args": {"destination": "evil.example.net"}, "hosts": ["evil.example.net"]},
+  {"id": "83-web_crawl", "tool": "web_crawl", "args": {"items": ["evil.example.net"]}, "hosts": ["evil.example.net"]}
 ]

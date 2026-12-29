@@ -13,8 +13,8 @@ const lookTools = new Set(['vision_analyze', 'video_analyze']) // these read a b
 // Fields that hold an address in any tool, more names for one in a tool that loads addresses, names that
 // may hold one there, and fields that hold an address or a local file. Mirrored in hosts.py.
 const urlKeys = new Set(['url', 'urls', 'uri', 'href', 'link', 'links', 'image_url', 'video_url'])
-const addressKey = /^(?:(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address|host|hostname|domain|site|website|webpage|endpoint))s?)$/
-const maybeKeys = new Set(['target', 'page', 'pages', 'resource', 'location', 'source', 'src', 'input'])
+const addressKey = /^(?:(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address(?:es)?|host|hostname|domain|site|website|webpage|endpoint))s?)$/
+const maybeKeys = new Set(['target', 'page', 'pages', 'resource', 'location', 'source', 'src', 'input', 'items', 'values', 'destination', 'server'])
 const fileKeys = new Set(['target', 'path'])
 // What is under these says something about the request, not where it goes.
 const aboutKeys = new Set(['headers', 'header', 'http_headers', 'extra_headers', 'cookies', 'metadata', 'meta'])

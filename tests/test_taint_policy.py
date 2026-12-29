@@ -141,6 +141,15 @@ class PolicyTests(unittest.TestCase):
                         self.assertEqual((verdict.action, verdict.code, verdict.new_hosts), expected)
                         self.assertEqual(verdict.hosts, (host,))
 
+    def test_every_name_for_an_address_field_reaches_the_verdict(self):
+        self.state.note(is_source('web_search', {}, self.ctx))
+        for key in ('url', 'urls', 'uri', 'uris', 'link', 'links', 'address', 'addresses', 'host', 'hosts', 'domain', 'domains',
+                    'website', 'websites', 'webpage', 'webpages', 'endpoint', 'endpoints', 'startUrl', 'page', 'pages', 'target', 'items'):
+            for value in ('www.example.net', ['www.example.net']):
+                with self.subTest(key=key, value=value):
+                    verdict = gate.decide_taint('mcp__fetch__fetch', {key: value}, self.state, gate.Settings(preset='narrow'))
+                    self.assertEqual((verdict.action, verdict.code), ('approve', 'TAINTED_NEW_HOST'))
+
     def test_scheme_less_destination_fields_and_whole_args(self):
         for key in ('url', 'uri', 'href', 'link', 'target'):
             self.assertEqual(hosts_of('browser_navigate', {key: 'WWW.example.net.:443/path'}), {'www.example.net'})

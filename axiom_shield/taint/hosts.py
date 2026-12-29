@@ -22,8 +22,8 @@ _LOOK = {"vision_analyze", "video_analyze"}  # these read a bare name as a local
 # Fields that hold an address in any tool, more names for one in a tool that loads addresses, names that
 # may hold one there, and fields that hold an address or a local file.
 _URL_KEYS = {"url", "urls", "uri", "href", "link", "links", "image_url", "video_url"}
-_ADDRESS_KEY = re.compile(r"(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address|host|hostname|domain|site|website|webpage|endpoint))s?")
-_MAYBE_KEYS = {"target", "page", "pages", "resource", "location", "source", "src", "input"}
+_ADDRESS_KEY = re.compile(r"(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address(?:es)?|host|hostname|domain|site|website|webpage|endpoint))s?")
+_MAYBE_KEYS = {"target", "page", "pages", "resource", "location", "source", "src", "input", "items", "values", "destination", "server"}
 _FILE_KEYS = {"target", "path"}
 # What is under these says something about the request, not where it goes.
 _ABOUT_KEYS = {"headers", "header", "http_headers", "extra_headers", "cookies", "metadata", "meta"}
