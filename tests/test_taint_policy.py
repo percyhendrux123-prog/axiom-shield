@@ -144,8 +144,8 @@ class PolicyTests(unittest.TestCase):
     def test_every_name_for_an_address_field_reaches_the_verdict(self):
         self.state.note(is_source('web_search', {}, self.ctx))
         for key in ('url', 'urls', 'uri', 'uris', 'link', 'links', 'address', 'addresses', 'host', 'hosts', 'domain', 'domains',
-                    'website', 'websites', 'webpage', 'webpages', 'endpoint', 'endpoints', 'startUrl', 'page', 'pages', 'target', 'items'):
-            for value in ('www.example.net', ['www.example.net']):
+                    'website', 'websites', 'webpage', 'webpages', 'endpoint', 'endpoints', 'startUrl', 'page', 'pages', 'target', 'targets', 'items', 'server', 'servers', 'destination', 'destinations'):
+            for value in ('www.example.net', ['www.example.net'], 'localhost:8080/docs'):
                 with self.subTest(key=key, value=value):
                     verdict = gate.decide_taint('mcp__fetch__fetch', {key: value}, self.state, gate.Settings(preset='narrow'))
                     self.assertEqual((verdict.action, verdict.code), ('approve', 'TAINTED_NEW_HOST'))

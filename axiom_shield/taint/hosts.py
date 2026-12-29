@@ -11,6 +11,7 @@ UNPARSED = "<unparsed>"
 SPACES = ("\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
           "\u2028\u2029\u202f\u205f\u3000\ufeff")
 _SPACE = re.compile(f"[{SPACES}]")
+_LABEL_PORT = re.compile(r"(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,63}:[0-9]{2,5}", re.I)
 _OTHER_SCHEME = re.compile(r"[a-z][a-z0-9+-]*:(?![0-9])", re.I | re.ASCII)
 SHELL_TOOLS = {"terminal", "execute_code", "process_manage", "read_terminal", "Bash", "PowerShell", "Monitor"}
 _SEARCH = {"web_search", "WebSearch", "x_search"}
@@ -23,7 +24,7 @@ _LOOK = {"vision_analyze", "video_analyze"}  # these read a bare name as a local
 # may hold one there, and fields that hold an address or a local file.
 _URL_KEYS = {"url", "urls", "uri", "href", "link", "links", "image_url", "video_url"}
 _ADDRESS_KEY = re.compile(r"(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address(?:es)?|host|hostname|domain|site|website|webpage|endpoint))s?")
-_MAYBE_KEYS = {"target", "page", "pages", "resource", "location", "source", "src", "input", "items", "values", "destination", "server"}
+_MAYBE_KEY = re.compile(r"(?:.*[_-])?(?:target|page|resource|location|source|src|input|item|value|destination|server)s?")
 _FILE_KEYS = {"target", "path"}
 # What is under these says something about the request, not where it goes.
 _ABOUT_KEYS = {"headers", "header", "http_headers", "extra_headers", "cookies", "metadata", "meta"}
@@ -113,7 +114,7 @@ def _role(tool, key, parent=None):
         return "url" if fetches or leaf in _PREVIEW or leaf == "computer_use" or leaf.startswith("browser_") else "soft"
     if fetches and _ADDRESS_KEY.fullmatch(key):
         return "url"
-    if fetches and key in _MAYBE_KEYS:
+    if fetches and _MAYBE_KEY.fullmatch(key):
         return "soft"
     return "file" if leaf in _PREVIEW and key in _FILE_KEYS else parent
 
@@ -170,7 +171,8 @@ def _implicit_url(value, role):
         return UNPARSED  # A browser reads 2130706433 and 0x7f.1 as addresses, and %2e as a dot.
     dotted = re.sub(r"[\u3002\uff0e\uff61]", ".", authority)
     if "." not in dotted:
-        return _one_label(value, text, authority) if strict else None
+        # In a field that only may hold an address, a port says that one label is a machine: localhost:8080.
+        return _one_label(value, text, authority) if strict or role == "soft" and _LABEL_PORT.fullmatch(authority) else None
     if dotted in {".", ".."} or (not strict and _SPACE.search(authority)):
         return None
     if role == "look" and text == authority:

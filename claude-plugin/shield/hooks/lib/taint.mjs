@@ -14,7 +14,9 @@ const lookTools = new Set(['vision_analyze', 'video_analyze']) // these read a b
 // may hold one there, and fields that hold an address or a local file. Mirrored in hosts.py.
 const urlKeys = new Set(['url', 'urls', 'uri', 'href', 'link', 'links', 'image_url', 'video_url'])
 const addressKey = /^(?:(?:.*(?:url|uri|href)|(?:.*[_-])?(?:link|address(?:es)?|host|hostname|domain|site|website|webpage|endpoint))s?)$/
-const maybeKeys = new Set(['target', 'page', 'pages', 'resource', 'location', 'source', 'src', 'input', 'items', 'values', 'destination', 'server'])
+const maybeKey = /^(?:.*[_-])?(?:target|page|resource|location|source|src|input|item|value|destination|server)s?$/
+// In a field that only may hold an address, a port says that one label is a machine: localhost:8080.
+const labelPort = /^(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,63}:[0-9]{2,5}$/i
 const fileKeys = new Set(['target', 'path'])
 // What is under these says something about the request, not where it goes.
 const aboutKeys = new Set(['headers', 'header', 'http_headers', 'extra_headers', 'cookies', 'metadata', 'meta'])
@@ -90,7 +92,7 @@ function roleOf(tool, name, parent = null) {
   const fetches = fetchTool.test(leaf)
   if (urlKeys.has(key)) return fetches || previewTools.has(leaf) || leaf === 'computer_use' || leaf.startsWith('browser_') ? 'url' : 'soft'
   if (fetches && addressKey.test(key)) return 'url'
-  if (fetches && maybeKeys.has(key)) return 'soft'
+  if (fetches && maybeKey.test(key)) return 'soft'
   return previewTools.has(leaf) && fileKeys.has(key) ? 'file' : parent
 }
 
@@ -166,7 +168,7 @@ function implicitUrl(value, role) {
   // A browser reads 2130706433 and 0x7f.1 as addresses, and %2e as a dot.
   if ((strict ? numberHost : fourNumbers).test(authority) || (strict && authority.includes('%'))) return UNPARSED
   const dotted = authority.replace(/[\u3002\uff0e\uff61]/g, '.')
-  if (!dotted.includes('.')) return strict ? oneLabel(value, text, authority) : null
+  if (!dotted.includes('.')) return strict || (role === 'soft' && labelPort.test(authority)) ? oneLabel(value, text, authority) : null
   if (dotted === '.' || dotted === '..' || (!strict && /\s/.test(authority))) return null
   if (role === 'look' && text === authority) return null // family.jxl: without https:// these tools open a file
   const last = dotted.replace(/\.+$/, '').split('.').at(-1).toLowerCase()
