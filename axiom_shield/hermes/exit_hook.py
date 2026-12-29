@@ -3,6 +3,7 @@ import json
 import logging
 from pathlib import Path
 import re
+import threading
 
 from ..exit.canary import CanarySet, CanaryStore
 from ..exit.gate import ENGINE_ERROR, decide_exit
@@ -11,6 +12,8 @@ from ..exit.reply import guard_reply
 from ..exit.secrets import scan
 
 PROTECTED = 'Axiom Shield blocked access to its canary store or owner command.'
+WITHHELD = 'Axiom Shield withheld this reply because it could not check it (EXIT_ENGINE_ERROR).'
+UNHELD_LIMIT = 20.0  # seconds; must stay under Hermes's plugins.hook_callback_timeout (30 by default)
 LOG = logging.getLogger(__name__)
 _OWNER = re.compile(r'(?:\baxiom-shield\b|\bpython(?:3(?:\.\d+)?)?\s+-m\s+axiom_shield\b)[^\n]{0,240}\bcanary\b')
 _LEAVES = re.compile(r'(?<![\w.-])(?:canary\.key|canaries\.json)(?![\w.-])')
@@ -96,3 +99,22 @@ class ExitHooks:
             # Contain original reply, args and store content even in host error reports.
             raise ValueError('Axiom Shield could not inspect this reply (EXIT_ENGINE_ERROR).') from None
         return None
+
+    def transform_unheld_output(self, response_text, session_id=None, model=None, platform=None, **kw):
+        """For a host that isn't holding the reply. It sends the original if this hook raises or runs past
+        the host's time limit, so failures and slow checks come back as a notice instead."""
+        box = {}
+
+        def work():
+            try:
+                box['out'] = self.transform_llm_output(response_text, session_id, model, platform, **kw)
+            except BaseException:
+                box['out'] = WITHHELD
+
+        try:
+            worker = threading.Thread(target=work, daemon=True, name='axiom-shield-reply')
+            worker.start()
+            worker.join(UNHELD_LIMIT)
+        except Exception:  # no thread to be had: nothing was checked
+            return WITHHELD
+        return box['out'] if 'out' in box else WITHHELD

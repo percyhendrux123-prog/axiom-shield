@@ -56,6 +56,8 @@ A call is a **taint source** when its result can carry text the owner did not wr
 | `messages` | `send_message` with action read/list, `chat_history_lookup`, `session_search`, any tool name matching `*email*`, `*gmail*`, `*imessage*`, `*inbox*`, `*_messages*`, `*front_desk*`, `react_to_message` | always |
 | `agent_text` | `delegate_task` (its result is a sub-agent summary), `kanban_show`, `kanban_list`, `kanban_attachments` | Taint at pre. Only a recognized `kanban_show` result can clear its own provisional taint: its `task.created_by`, `task.assignee`, every `comments[].author`, and every `runs[].profile` must be in `trusted_agents`. Parents and children are IDs, not attribution. The allowlist covers the native result envelope and known event payload fields. Unknown shapes or authors keep taint. Default `trusted_agents: []` (every kanban read taints). |
 
+For a URL-dependent source, a domain-shaped bare target (section 5) also counts as an HTTPS URL. Use an explicit local path such as `./figure.png` to disambiguate a local file from a bare domain.
+
 `memory`, `skill_view`, `skills_list`, `todo_list`, `clarify` are not sources (owner-curated or owner-typed). `write_file`/`patch` are never sources. Config `extra_sources` (list of glob patterns) adds sources; there is no config to remove a built-in source except the three `trusted_*` lists above.
 
 ### 3.2 Claude Code
@@ -92,6 +94,14 @@ Taint scope (config `taint_scope`):
 ## 5. Hosts (hosts.py / taint.mjs)
 
 `hosts_of(tool, args)`: every `http(s)://`, `ws(s)://`, `ftp://` URL in any string value of args (recursive, max 10 levels, max 200 URLs), plus for shell tools `ssh|scp|rsync|sftp [user@]host[:...]` and `git@host:`. Normalize: lower-case, keep the exact host (do not strip `www.`), strip only a trailing dot and the default port, IDNA-encode to ASCII, IPv6 in brackets kept. `web_search`/`WebSearch`/`x_search` reach the search provider, not a host: no hosts. An unparseable URL or a reached extraction cap emits `"<unparsed>"`, which is always new and is never covered by the quiet fetch exemption.
+
+Recognize a whole string value such as `www.example.net/page?view=full` as implicit HTTPS, by field:
+
+- **Address fields** (`url`, `urls`, `uri`, `href`, `link`, `image_url`, `video_url`) of web, fetch, browser, media and computer tools: a dotted domain with a TLD-like last label is a host, and a value that looks like an address but cannot be read (spaces, credentials, `%` in the host, an IP address in any numeric form) is unverifiable. In any other tool except shells and searches, only a valid host counts.
+- **Other fields of a fetch tool** (any server's `fetch`, `open_url`, `get_webpage` and similar), and `target`/`path` of the media tools: only a valid host counts.
+- **Never:** known free-text fields (`prompt`, `question`, `query`, `text`, `message`, `instructions`, `description`, `title` and similar) and every other field of browser and computer tools, such as selectors, typed values and key names. These contribute only explicit URLs.
+
+A bare name ending in a file extension that is not a top-level domain (`photo.png`, `index.html`) is not a host; in a media tool's `target` or `path`, neither is one such as `notes.md`. `Summarize.` is not a host. Parsed bare destinations share the same limits and quiet checks as explicit URLs, including query and fragment checks.
 
 `allowed_hosts`: list, one host per item, same format as the cua-egress-allowlist host list (one exact host per line in the file form; `*.example.com` allowed as a suffix match). Default empty.
 

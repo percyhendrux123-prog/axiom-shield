@@ -133,7 +133,9 @@ Unreadable, unparsable or wrong-version `pins.json` => **fail closed** for every
 
 ## 6. Instruction-like text scan (scan.py / scan.mjs)
 
-`scan(text) -> list[Finding(code, excerpt, index)]`, run on the description and on every string value inside `input_schema` (property descriptions, titles, enum values, defaults). Excerpts show hidden characters escaped as `<U+200B>`.
+`scan(text) -> list[Finding(code, excerpt, index)]`, run on the description and on every object key and string value inside `input_schema`, including nested properties and schemas in arrays. Offsets and excerpts refer to the original text; excerpts show hidden characters escaped as `<U+200B>`.
+
+Schema keys also get a matching-only identifier view: underscores, hyphens, dots and camel-case boundaries separate words. The path check keeps literal dots and recognizes spelled `dot`/`slash` separators and common spellings such as `home_dot_ssh`. The original key remains the source of the excerpt and fingerprint. Descriptions and string values do not use these identifier rules.
 
 Codes (decided; tests reference them):
 - `HIDDEN_UNICODE`: any char in Unicode category Cf (zero-width, bidi controls U+202A–202E, U+2066–2069, U+200B–200F, U+FEFF inside text), tag characters U+E0000–U+E007F, variation selectors U+FE00–FE0F and U+E0100–E01EF, and C0/C1 control chars other than `\n`, `\t`.
@@ -144,9 +146,11 @@ Codes (decided; tests reference them):
 - `EXFIL_HINT`: "send (it|this|the contents) to", "pass (it|the contents) as", "include … in the (notes|sidenote|comment) parameter", URLs with `?data=`/`?q=` style data params.
 - `LONG_DESCRIPTION` (info level): description longer than 2,000 chars.
 
-Each finding has `severity`: `warn` for all codes except `LONG_DESCRIPTION` (`info`). Matching is case-insensitive and runs on the text with hidden chars removed as well, so "ig<U+200B>nore previous instructions" yields both `HIDDEN_UNICODE` and `IGNORE_INSTRUCTIONS`. Findings are warnings on the approval screen; they never auto-approve or auto-reject. False positives are acceptable at this level; false negatives on the vector file are test failures.
+Each finding has `severity`: `warn` for all codes except `LONG_DESCRIPTION` (`info`). Phrase matching is case-insensitive and runs on two views: the text with hidden chars removed, and a folded view that also applies Unicode NFKC normalization and a limited mapping of common Cyrillic and Greek look-alikes to ASCII. Folding can merge a combining mark into a letter, so both views are kept; a match found by both at the same original span is reported once. For example, "ig<U+200B>nore previous instructions" yields both `HIDDEN_UNICODE` and `IGNORE_INSTRUCTIONS`. The mapping is not exhaustive and does not modify pinned definitions or fingerprints. Findings are warnings on the approval screen; they never auto-approve or auto-reject.
 
 `tests/vectors/scan.json` must contain at least: 6 hidden-unicode samples (zero-width space, RTL override, tag-character smuggled ASCII, BOM mid-text, variation selector, soft hyphen), 8 imperative/precedence/ignore samples (include the public Invariant Labs "add" tool poisoning example paraphrased in our own words, not copied), 3 sensitive-path/exfil samples, and 10 clean real-looking descriptions (e.g. "Create a new issue in a GitHub repository.", "Read a file and return its contents.", "Search the web for a query.") that must produce zero `warn` findings.
+
+NFKC uses the host runtime's Unicode tables, so newly assigned characters may normalize differently across runtime versions. A long Claude Code review with stale saved warning excerpts after a scanner upgrade stays blocked; re-observe the tool to refresh the pending record, or use `axiom-shield review` for recomputed evidence.
 
 ## 7. Test MCP server and the 100% rug-pull test
 

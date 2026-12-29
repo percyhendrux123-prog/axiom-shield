@@ -1,5 +1,5 @@
 name: axiom-shield
-version: "0.3.0"
+version: "0.3.1"
 description: "Pin tool definitions, gate untrusted reads, and guard replies and tool arguments."
 author: Deploy Axiom
 license: MIT

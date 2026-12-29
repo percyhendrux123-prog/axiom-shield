@@ -1,7 +1,7 @@
 {
   "name": "axiom-shield",
   "displayName": "Deploy Axiom Shield",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Pin tool definitions, gate untrusted reads, and guard replies and tool arguments.",
   "author": {"name": "Deploy Axiom", "email": "axiom@deployaxiom.com"},
   "homepage": "https://github.com/percyhendrux123-prog/axiom-shield",

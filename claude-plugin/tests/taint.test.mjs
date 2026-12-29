@@ -244,6 +244,61 @@ test('every shared vector matches the same decision and provenance on both hosts
   }
 })
 
+test('WebFetch applies each preset to scheme-less destinations', async () => {
+  const host = 'www.example.net'
+  const state = { seen_hosts: new Set(), sources_total: 1, sources: [{ kind: 'web', tool: 'WebSearch' }] }
+  for (const preset of ['strict', 'quiet', 'narrow']) {
+    const ctx = { settings: loadTaintSettings({ preset }) }
+    for (const tail of ['', '/?data=fixture']) {
+      const verdict = await decideTaint('WebFetch', { url: host + tail }, state, ctx)
+      const quietPlain = preset === 'quiet' && !tail
+      assert.deepEqual([verdict.action, verdict.code, verdict.new_hosts, verdict.hosts], quietPlain
+        ? ['allow', 'TAINTED_OK', [], [host]] : ['approve', 'TAINTED_NEW_HOST', [host], [host]], `${preset} ${tail}`)
+    }
+  }
+})
+
+test('WebFetch does not quiet-exempt unverifiable destinations', async () => {
+  const ctx = { settings: loadTaintSettings({ preset: 'quiet' }) }
+  const state = { seen_hosts: new Set(['example.net', '<unparsed>']), sources_total: 1,
+    sources: [{ kind: 'web', tool: 'WebSearch' }] }
+  for (const value of ['example.net:bad', '//example.net', 'https://example.net\\path',
+    'https//example.net/path', 'https://example.net/a\x00b', 'example.xn--0/path', 'xn--0.example.net/path',
+    'xn----bga.example.net', 'xn----9fa.example.net', 'xn--a--b-bpa.example.net']) {
+    const verdict = await decideTaint('WebFetch', { urls: ['https://example.net', value] }, state, ctx)
+    assert.deepEqual([verdict.action, verdict.new_hosts], ['approve', ['<unparsed>']], value)
+  }
+  assert.deepEqual(hostsOf('WebSearch', { query: 'example.net' }), [])
+  assert.deepEqual(hostsOf('WebFetch', { urls: ['bücher.example.net', 'xn--bcher-kva.example.net'] }),
+    ['xn--bcher-kva.example.net'])
+  assert.deepEqual(hostsOf('Bash', { target: 'example.net' }), [])
+  assert.deepEqual(hostsOf('WebFetch', { urls: Array(200).fill('example.net') }), ['<unparsed>', 'example.net'])
+})
+
+test('free-text fields are not destinations', async () => {
+  assert.deepEqual(hostsOf('WebFetch', { url: 'https://example.net/', prompt: 'Summarize.' }), ['example.net'])
+  assert.deepEqual(hostsOf('WebFetch', { url: 'https://example.net/', prompt: '1.5' }), ['example.net'])
+  assert.deepEqual(hostsOf('vision_analyze', { image_url: './photo.png', question: 'Count.' }), [])
+  for (const key of ['prompt', 'question', 'query', 'text', 'instructions', 'message', 'description', 'title']) {
+    assert.deepEqual(hostsOf('web_extract', { [key]: 'example.org' }), [], key)
+    assert.deepEqual(hostsOf('web_extract', { [key]: 'Read https://example.org/a' }), ['example.org'], key)
+  }
+  for (const value of ['Summarize.', 'Count\u3002', 'localhost.']) {
+    assert.deepEqual(hostsOf('web_extract', { page: value }), [], value)
+    assert.deepEqual(hostsOf('web_extract', { url: value }), [], value)
+  }
+  assert.deepEqual(hostsOf('web_extract', { page: 'example.net.' }), ['example.net'])
+  assert.deepEqual(hostsOf('web_extract', { url: 'example.net' }), ['example.net'])
+  const state = { seen_hosts: new Set(), sources_total: 1, sources: [{ kind: 'web', tool: 'WebSearch' }] }
+  for (const preset of ['strict', 'quiet', 'narrow']) {
+    const ctx = { settings: loadTaintSettings({ preset, allowed_hosts: ['example.net'] }) }
+    for (const prompt of ['Summarize.', '1.5']) {
+      const verdict = await decideTaint('WebFetch', { url: 'https://example.net/', prompt }, state, ctx)
+      assert.deepEqual([verdict.action, verdict.new_hosts], ['allow', []], `${preset} ${prompt}`)
+    }
+  }
+})
+
 test('new workspace writes resolve the parent but do not treat missing links as new files', async () => {
   const f = fixture()
   await f.call(web)
